@@ -92,6 +92,11 @@ class ExpeditionTest extends TestCase
         $this->assertSame(['Sofá esparto', 'Plato', 'Vela', 'Copa', 'Mesa', 'Butaca esparto', 'Butaca esparto', 'Sin balda'], $names);
         $this->actingAs($this->user)->get(route('expeditions.show', $this->order))->assertOk()->assertSee('18:00 – 23:30')->assertSee('Catering: Catering Sol')->assertDontSee('Florista:')
             ->assertSeeInOrder(['1-A', '2-a', '2-B, 3-A', '10-A', 'Sin localizador']);
+
+        // Formato del almacén (cara, hueco, balda): el hueco 10 va después del 2
+        $this->assertLessThan(0, Expedition::compareLocation('C2-3', 'C10-1'));
+        $this->assertLessThan(0, Expedition::compareLocation('C10-1', 'D1-1'));
+        $this->assertLessThan(0, Expedition::compareLocation('H3-2, H3-3', 'H3-4'));
     }
 
     public function test_location_is_saved_and_searchable(): void

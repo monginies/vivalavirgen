@@ -44,7 +44,7 @@ class Expedition
         return $rows;
     }
 
-    /** Orden natural por la primera balda (1-A, 1-B, 2-A… 10-A); vacíos al final. */
+    /** Orden natural por el primer localizador (A1-1, A2-3… A10-1, B1-1…; S1…); vacíos al final. */
     public static function compareLocation(?string $a, ?string $b): int
     {
         $a = trim(explode(',', (string) $a)[0]);
