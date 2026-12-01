@@ -56,6 +56,7 @@ class ExpeditionTest extends TestCase
     public function test_labels_pdf_for_brother_62mm(): void
     {
         $sofa = Article::where('name', 'Sofá esparto')->first();
+        $sofa->update(['location' => '3-B']);
         $sofa->addUnits(3);
 
         $this->actingAs($this->user)->get(route('articles.labels', $sofa))->assertOk()
@@ -65,11 +66,12 @@ class ExpeditionTest extends TestCase
         $pdf = $res->getContent();
         $this->assertStringStartsWith('%PDF', $pdf);
         $this->assertSame(3, preg_match_all('#/Type\s*/Page[^s]#', $pdf)); // una página por unidad
-        $this->assertMatchesRegularExpression('#/MediaBox\s*\[\s*0\.?0*\s+0\.?0*\s+175\.7\d*\s+85\.0\d*#', $pdf); // 62 × 30 mm
+        $this->assertMatchesRegularExpression('#/MediaBox\s*\[\s*0\.?0*\s+0\.?0*\s+175\.7\d*\s+82\.2\d*#', $pdf); // 62 × 29 mm
 
         $html = view('pdf.labels', ['items' => $sofa->units()->get()->map(fn ($u) => Labels::item($u))->all()])->render();
         $this->assertStringContainsString($sofa->units()->orderBy('code')->first()->code, $html);
         $this->assertStringContainsString('Sofá esparto', $html);
+        $this->assertStringContainsString('<div class="loc">3-B</div>', $html); // localizador destacado
 
         // Sin unidades (o filtro sin resultados), no hay PDF
         $this->actingAs($this->user)->get(route('articles.labels.pdf', [$sofa, 'status' => 'retired']))->assertNotFound();

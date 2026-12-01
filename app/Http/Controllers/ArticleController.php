@@ -155,7 +155,7 @@ class ArticleController extends Controller
         return view('articles.labels', compact('article', 'units'));
     }
 
-    /** PDF para la Brother QL-700 (cinta continua de 62 mm): una etiqueta de 62 × 30 mm por página. */
+    /** PDF para la Brother QL-700 (cinta continua de 62 mm): una etiqueta de 62 × 29 mm por página. */
     public function labelsPdf(Request $request, Article $article)
     {
         // Un solo QR: una única etiqueta para todo el artículo

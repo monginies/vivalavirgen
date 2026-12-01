@@ -22,8 +22,8 @@
     </div>
 </div>
 <div class="card no-print hint" style="margin-bottom:14px">
-    <b>Brother QL-700 con cinta continua de 62 mm (DK-22205):</b> pulsa «PDF para la Brother». Sale una etiqueta de 62 × 30 mm por página.
-    Al imprimir el PDF elige la impresora <b>QL-700</b>, papel <b>62 mm</b> (o un tamaño personalizado de 62 × 30 mm), escala <b>100 %</b> / «Tamaño real» y sin márgenes.
+    <b>Brother QL-700 con cinta continua de 62 mm (DK-22205):</b> pulsa «PDF para la Brother». Sale una etiqueta de 62 × 29 mm por página.
+    Al imprimir el PDF elige la impresora <b>QL-700</b>, papel <b>62mm x 29mm</b>, escala <b>100 %</b> / «Tamaño real» y sin márgenes.
     En las opciones de la Brother deja activado el <b>corte automático</b> (cortar cada 1 etiqueta): así sale cada etiqueta ya cortada.
     Antes de imprimir muchas, prueba con una y comprueba que el QR se lee con el móvil.
 </div>
@@ -33,7 +33,7 @@
     @php($it = \App\Support\Labels::item($article))
     <div class="label">
         <div class="q">{!! $it['svg'] !!}</div>
-        <div class="t"><b>{{ $it['code'] }}</b>{{ Str::limit($article->name, 40) }}<br><span class="muted">{{ $it['note'] ?? config('app.name') }}</span></div>
+        <div class="t"><b>{{ $it['code'] }}</b>{{ Str::limit($article->name, 40) }}<br>@if ($article->location)<span class="badge" style="background:#000;color:#fff">{{ $article->location }}</span> @endif<span class="muted">{{ $it['note'] ?? config('app.name') }}</span></div>
     </div>
 </div>
 @else
@@ -41,7 +41,7 @@
     @forelse ($units as $u)
         <div class="label">
             <div class="q">{!! $u->qrSvg() !!}</div>
-            <div class="t"><b>{{ $u->code }}</b>{{ Str::limit($article->name, 40) }}<br><span class="muted">{{ config('app.name') }}</span></div>
+            <div class="t"><b>{{ $u->code }}</b>{{ Str::limit($article->name, 40) }}<br>@if ($article->location)<span class="badge" style="background:#000;color:#fff">{{ $article->location }}</span>@else<span class="muted">{{ config('app.name') }}</span>@endif</div>
         </div>
     @empty
         <p class="empty">No hay unidades.</p>
