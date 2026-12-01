@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $client->exists ? 'Editar cliente' : 'Nuevo cliente')
+@section('back', $client->exists ? route('clients.show', $client) : route('clients.index'))
+@section('back_label', $client->exists ? 'Cliente' : 'Clientes')
 @section('content')
 <div class="head"><h1>{{ $client->exists ? 'Editar cliente' : 'Nuevo cliente' }}</h1></div>
 <form class="card" method="post" action="{{ $client->exists ? route('clients.update', $client) : route('clients.store') }}" style="max-width:760px">

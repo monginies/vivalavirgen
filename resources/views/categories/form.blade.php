@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $category->exists ? 'Editar categoría' : 'Nueva categoría')
+@section('back', route('categories.index'))
+@section('back_label', 'Categorías')
 @section('content')
 <div class="head"><h1>{{ $category->exists ? 'Editar categoría' : 'Nueva categoría' }}</h1></div>
 <form class="card" method="post" enctype="multipart/form-data" action="{{ $category->exists ? route('categories.update', $category) : route('categories.store') }}" style="max-width:640px">

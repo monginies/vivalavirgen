@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', ($mode === 'salida' ? 'Salida ' : 'Entrada ').$order->number)
+@section('back', route('expeditions.show', $order))
+@section('back_label', 'Expedición')
 @section('content')
 <div class="head">
     <div>

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $article->exists ? 'Editar artículo' : 'Nuevo artículo')
+@section('back', $article->exists ? route('articles.show', $article) : route('articles.index'))
+@section('back_label', $article->exists ? 'Artículo' : 'Artículos')
 @section('content')
 <div class="head">
     <div><h1>{{ $article->exists ? 'Editar artículo' : 'Nuevo artículo' }}</h1>

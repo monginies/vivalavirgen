@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $unit->code)
+@section('back', route('articles.show', $unit->article))
+@section('back_label', 'Artículo')
 @section('content')
 <div class="head">
     <div><h1 class="mono" style="font-size:24px">{{ $unit->code }}</h1>

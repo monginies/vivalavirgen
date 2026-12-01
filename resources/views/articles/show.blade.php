@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $article->name)
+@section('back', route('articles.index'))
+@section('back_label', 'Artículos')
 @section('content')
 <div class="head">
     <div><h1>{{ $article->name }}</h1><div class="sub"><span class="mono">{{ $article->reference }}</span> · {{ $article->category->name }}

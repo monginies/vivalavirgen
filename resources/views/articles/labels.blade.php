@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Etiquetas · '.$article->name)
+@section('back', route('articles.show', $article))
+@section('back_label', 'Artículo')
 @section('content')
 <div class="head no-print">
     <div><h1>Etiquetas QR</h1><div class="sub">{{ $article->name }} · {{ $units->count() }} etiquetas</div></div>

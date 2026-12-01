@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Expedición '.$order->number)
+@section('back', route('expeditions.index'))
+@section('back_label', 'Expediciones')
 @section('content')
 @php($S = \App\Enums\OrderStatus::class)
 <div class="head">

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $order->exists ? 'Editar pedido' : 'Nuevo pedido')
+@section('back', $order->exists ? route('orders.show', $order) : route('orders.index'))
+@section('back_label', $order->exists ? 'Pedido' : 'Pedidos')
 @section('content')
 @php
     $oldLines = old('lines', $order->lines->map(fn ($l) => ['article_id' => $l->article_id, 'quantity' => $l->quantity, 'unit_price' => $l->unit_price])->all());

@@ -277,6 +277,24 @@ class OrdersTest extends TestCase
         $this->get(route('clients.show', $this->client))->assertOk()->assertSee('PED-');
     }
 
+    public function test_back_link_goes_to_the_parent_screen(): void
+    {
+        $o = $this->order('2026-12-04', '2026-12-06', 4);
+        $this->actingAs($this->user);
+        $back = fn ($url, $label) => '<a class="back-link" href="'.$url.'"';
+
+        $this->get(route('orders.show', $o))->assertSee($back(route('orders.index'), 'Pedidos'), false)->assertSee('Pedidos</a>', false);
+        $this->get(route('orders.edit', $o))->assertSee($back(route('orders.show', $o), 'Pedido'), false);
+        $this->get(route('orders.create'))->assertSee($back(route('orders.index'), 'Pedidos'), false);
+        $this->get(route('articles.edit', $this->chair))->assertSee($back(route('articles.show', $this->chair), 'Artículo'), false);
+        $this->get(route('articles.show', $this->chair))->assertSee($back(route('articles.index'), 'Artículos'), false);
+        $this->get(route('units.show', $this->chair->units()->first()))->assertSee($back(route('articles.show', $this->chair), 'Artículo'), false);
+        $this->get(route('clients.edit', $this->client))->assertSee($back(route('clients.show', $this->client), 'Cliente'), false);
+        // Las pantallas principales del menú no lo llevan
+        $this->get(route('dashboard'))->assertDontSee('class="back-link"', false);
+        $this->get(route('orders.index'))->assertDontSee('class="back-link"', false);
+    }
+
     public function test_settings_are_superadmin_only_and_saved(): void
     {
         $staff = User::factory()->create(['is_superadmin' => false]);

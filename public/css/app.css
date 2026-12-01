@@ -95,6 +95,12 @@ dl.props dt{color:var(--muted)}dl.props dd{margin:0}
 
 @media (max-width:640px){.topbar{padding:8px 12px 0;gap:8px 10px}.topbar .brand span{display:none}.topbar .who{margin-left:auto}.topbar nav{order:3;flex-basis:100%}.g4{grid-template-columns:repeat(2,1fr)}.filters input,.filters select{min-width:100%}h1{font-size:24px}main{padding-top:20px}}
 
+/* Atrás */
+.back-link{display:inline-flex;align-items:center;gap:2px;margin:-6px 0 8px -4px;padding:4px 8px 4px 2px;border-radius:8px;color:var(--muted);text-decoration:none;font-size:15px}
+.back-link:hover{color:var(--sage-deep);background:var(--sage-soft)}
+@media (max-width:640px),(display-mode:standalone){.back-link{font-size:16px;padding:9px 12px 9px 4px;margin:-10px 0 6px -6px;color:var(--sage-deep)}}
+@media print{.back-link{display:none}}
+
 /* Etiquetas imprimibles */
 .labels{display:grid;grid-template-columns:repeat(auto-fill,minmax(62mm,1fr));gap:4mm}
 .label{border:1px dashed #bbb;border-radius:4px;padding:3mm;display:flex;gap:3mm;align-items:center;break-inside:avoid;background:#fff}

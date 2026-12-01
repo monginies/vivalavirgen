@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $client->name)
+@section('back', route('clients.index'))
+@section('back_label', 'Clientes')
 @section('content')
 <div class="head">
     <div><h1>{{ $client->name }}</h1>@if ($client->trade_name)<div style="font-size:17px;margin-top:2px">{{ $client->trade_name }}</div>@endif<div class="sub">{{ $client->typeLabel() }}@if ($client->category) · @include('partials.tier', ['category' => $client->category, 'discount' => true])@endif @if ($client->hasOwnDiscount()) · <span class="badge amber" title="Descuento / comisión propio: manda sobre el de su tipo">Propio {{ str_replace('.', ',', (float) $client->discount_percent) }} %</span>@endif @if ($client->tax_id) · <span class="mono">{{ $client->tax_id }}</span>@endif</div></div>

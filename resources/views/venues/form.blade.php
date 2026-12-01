@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $venue->exists ? 'Editar finca' : 'Nueva finca')
+@section('back', route('venues.index'))
+@section('back_label', 'Fincas')
 @section('content')
 <div class="head"><h1>{{ $venue->exists ? 'Editar finca' : 'Nueva finca' }}</h1></div>
 <form class="card" method="post" action="{{ $venue->exists ? route('venues.update', $venue) : route('venues.store') }}" style="max-width:760px">

@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $user->exists ? 'Editar usuario' : 'Nuevo usuario')
+@section('back', route('users.index'))
+@section('back_label', 'Usuarios')
 @section('content')
 @php($self = $user->exists && $user->is(auth()->user()))
 <div class="head"><h1>{{ $user->exists ? 'Editar usuario' : 'Nuevo usuario' }}</h1></div>

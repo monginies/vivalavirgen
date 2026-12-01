@@ -5,7 +5,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>@yield('title', 'Inicio') · {{ config('app.name') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=55">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=56">
     <link rel="icon" type="image/png" href="{{ asset('img/favicon-32.png') }}">
     <link rel="apple-touch-icon" href="{{ asset('img/apple-touch-icon.png') }}">
     <meta name="theme-color" content="#9a9b88">
@@ -81,6 +81,11 @@
 </header>
 @endauth
 <main>
+    @hasSection('back')
+        {{-- «Atrás»: a la pantalla de la que depende; si venimos justo de ella, vuelve con su filtro y su scroll --}}
+        <a class="back-link" href="@yield('back')" onclick="try { const r = document.referrer && new URL(document.referrer); if (r && r.origin === location.origin && r.pathname === new URL(this.href).pathname && history.length > 1) { history.back(); return false; } } catch (e) {}">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>@yield('back_label', 'Atrás')</a>
+    @endif
     @if (session('status'))<div class="flash ok">{{ session('status') }}</div>@endif
     @if (session('error'))<div class="flash ko">{{ session('error') }}</div>@endif
     @yield('content')

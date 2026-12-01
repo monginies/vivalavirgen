@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Cómo dar salida y entrada')
+@section('back', route('expeditions.index'))
+@section('back_label', 'Expediciones')
 @section('content')
 <div>
 <div class="head">

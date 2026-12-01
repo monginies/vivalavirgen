@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', $category->exists ? 'Editar tipo de cliente' : 'Nuevo tipo de cliente')
+@section('back', route('client-categories.index'))
+@section('back_label', 'Tipos de cliente')
 @section('content')
 <div class="head"><h1>{{ $category->exists ? 'Editar tipo de cliente' : 'Nuevo tipo de cliente' }}</h1></div>
 <form class="card" method="post" action="{{ $category->exists ? route('client-categories.update', $category) : route('client-categories.store') }}" style="max-width:520px">

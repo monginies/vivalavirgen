@@ -1,5 +1,7 @@
 @extends('layouts.app')
 @section('title', 'Pedido '.$order->number)
+@section('back', route('orders.index'))
+@section('back_label', 'Pedidos')
 @section('content')
 @php($money = fn ($v) => \App\Support\Money::eur($v))
 <div class="head">
