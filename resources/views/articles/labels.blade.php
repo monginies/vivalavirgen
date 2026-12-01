@@ -13,8 +13,17 @@
             </select>
         </form>
         <a class="btn sec" href="{{ route('articles.show', $article) }}">Volver</a>
-        <button class="btn" onclick="window.print()">Imprimir</button>
+        <button class="btn sec" onclick="window.print()">Imprimir en A4</button>
+        @if ($units->isNotEmpty())
+            <a class="btn" href="{{ route('articles.labels.pdf', [$article, 'status' => request('status')]) }}" target="_blank">PDF para la Brother (62 mm)</a>
+        @endif
     </div>
+</div>
+<div class="card no-print hint" style="margin-bottom:14px">
+    <b>Brother QL-700 con cinta continua de 62 mm (DK-22205):</b> pulsa «PDF para la Brother». Sale una etiqueta de 62 × 30 mm por página.
+    Al imprimir el PDF elige la impresora <b>QL-700</b>, papel <b>62 mm</b> (o un tamaño personalizado de 62 × 30 mm), escala <b>100 %</b> / «Tamaño real» y sin márgenes.
+    En las opciones de la Brother deja activado el <b>corte automático</b> (cortar cada 1 etiqueta): así sale cada etiqueta ya cortada.
+    Antes de imprimir muchas, prueba con una y comprueba que el QR se lee con el móvil.
 </div>
 <div class="labels">
     @forelse ($units as $u)

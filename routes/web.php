@@ -100,6 +100,7 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
         Route::resource('articles', ArticleController::class);
         Route::post('articles/{article}/units', [ArticleController::class, 'addUnits'])->name('articles.units.store');
         Route::get('articles/{article}/labels', [ArticleController::class, 'labels'])->name('articles.labels');
+        Route::get('articles/{article}/labels.pdf', [ArticleController::class, 'labelsPdf'])->name('articles.labels.pdf');
         Route::post('articles/{article}/photos', [ArticlePhotoController::class, 'store'])->name('article-photos.store');
         Route::delete('article-photos/{photo}', [ArticlePhotoController::class, 'destroy'])->name('article-photos.destroy');
         Route::post('article-photos/{photo}/main', [ArticlePhotoController::class, 'main'])->name('article-photos.main');

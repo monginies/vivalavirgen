@@ -7,6 +7,7 @@ use App\Models\Article;
 use App\Models\Category;
 use App\Models\Client;
 use App\Services\Availability;
+use App\Support\Labels;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -142,11 +143,26 @@ class ArticleController extends Controller
 
     public function labels(Request $request, Article $article)
     {
-        $units = $article->units()
-            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
-            ->get();
+        $units = $this->labelUnits($request, $article);
 
         return view('articles.labels', compact('article', 'units'));
+    }
+
+    /** PDF para la Brother QL-700 (cinta continua de 62 mm): una etiqueta de 62 × 30 mm por página. */
+    public function labelsPdf(Request $request, Article $article)
+    {
+        $units = $this->labelUnits($request, $article);
+        abort_if($units->isEmpty(), 404, 'No hay unidades.');
+
+        return Labels::pdf($units)->stream("Etiquetas-{$article->reference}.pdf");
+    }
+
+    private function labelUnits(Request $request, Article $article)
+    {
+        return $article->units()
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->orderBy('code')
+            ->get();
     }
 
     private function validated(Request $request, ?Article $article = null): array

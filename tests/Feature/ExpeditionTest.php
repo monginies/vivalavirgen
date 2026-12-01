@@ -52,6 +52,28 @@ class ExpeditionTest extends TestCase
         ], $rows);
     }
 
+    public function test_labels_pdf_for_brother_62mm(): void
+    {
+        $sofa = Article::where('name', 'Sofá esparto')->first();
+        $sofa->addUnits(3);
+
+        $this->actingAs($this->user)->get(route('articles.labels', $sofa))->assertOk()
+            ->assertSee('PDF para la Brother (62 mm)')->assertSee('corte automático');
+        $res = $this->actingAs($this->user)->get(route('articles.labels.pdf', $sofa))->assertOk();
+        $this->assertSame('application/pdf', $res->headers->get('content-type'));
+        $pdf = $res->getContent();
+        $this->assertStringStartsWith('%PDF', $pdf);
+        $this->assertSame(3, preg_match_all('#/Type\s*/Page[^s]#', $pdf)); // una página por unidad
+        $this->assertMatchesRegularExpression('#/MediaBox\s*\[\s*0\.?0*\s+0\.?0*\s+175\.7\d*\s+85\.0\d*#', $pdf); // 62 × 30 mm
+
+        $html = view('pdf.labels', ['units' => $sofa->units()->orderBy('code')->get()])->render();
+        $this->assertStringContainsString($sofa->units()->orderBy('code')->first()->code, $html);
+        $this->assertStringContainsString('Sofá esparto', $html);
+
+        // Sin unidades (o filtro sin resultados), no hay PDF
+        $this->actingAs($this->user)->get(route('articles.labels.pdf', [$sofa, 'status' => 'retired']))->assertNotFound();
+    }
+
     public function test_rows_are_sorted_by_location(): void
     {
         $cat = Category::first();
