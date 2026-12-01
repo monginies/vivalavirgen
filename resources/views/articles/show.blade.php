@@ -76,6 +76,14 @@
 @unless ($article->is_bundle)
 <div class="card table-wrap">
     <h2>Unidades</h2>
+    @if ($article->shared_qr)
+        {{-- Un solo QR: las unidades no llevan etiqueta propia --}}
+        <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">
+            <div class="qr" style="width:96px;height:96px;flex:none">{!! $article->qrSvg() !!}</div>
+            <div class="hint" style="margin:0">Este artículo usa <b>un solo QR para todas sus unidades</b>: las unidades no llevan etiqueta propia.
+                <br><a href="{{ route('articles.labels', $article) }}">Imprimir la etiqueta del artículo</a></div>
+        </div>
+    @endif
     <table>
         <thead><tr><th>Código</th><th>Estado</th><th class="hide-sm">Alta</th><th class="hide-sm">Notas</th><th></th></tr></thead>
         <tbody>
@@ -85,7 +93,7 @@
                 <td><span class="badge {{ $u->status->color() }}">{{ $u->status->label() }}</span></td>
                 <td class="muted hide-sm">{{ $u->acquired_at?->format('d/m/Y') }}</td>
                 <td class="muted hide-sm">{{ Str::limit($u->notes, 60) }}</td>
-                <td class="actions" style="justify-content:flex-end"><a class="btn sec sm" href="{{ route('units.qr', $u) }}" target="_blank">QR</a></td>
+                <td class="actions" style="justify-content:flex-end">@unless ($article->shared_qr)<a class="btn sec sm" href="{{ route('units.qr', $u) }}" target="_blank">QR</a>@endunless</td>
             </tr>
         @empty
             <tr><td colspan="5" class="empty">Este artículo aún no tiene unidades.</td></tr>

@@ -131,6 +131,11 @@ class ScanTest extends TestCase
         $pdf = $this->actingAs($this->user)->get(route('articles.labels.pdf', $candle))->assertOk()->getContent();
         $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
         $this->actingAs($this->user)->get($candle->qrUrl())->assertRedirect(route('articles.show', $candle));
+        // Ni la ficha ni las unidades muestran QR por unidad
+        $this->actingAs($this->user)->get(route('articles.show', $candle))->assertOk()
+            ->assertSee('un solo QR para todas sus unidades', false)->assertDontSee(route('units.qr', $candle->units->first()));
+        $this->actingAs($this->user)->get(route('units.show', $candle->units->first()))->assertOk()
+            ->assertSee('no lleva etiqueta propia')->assertDontSee($candle->units->first()->qrUrl());
 
         // Salida: al escanear se pide la cantidad
         $order = $this->paidOrder([[$candle->id, 30]]);

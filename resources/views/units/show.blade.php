@@ -10,9 +10,16 @@
 </div>
 <div class="grid g2">
     <div class="card" style="text-align:center">
-        <div class="qr" style="margin:0 auto">{!! $unit->qrSvg() !!}</div>
-        <div class="mono muted" style="word-break:break-all;margin:8px 0">{{ $unit->qrUrl() }}</div>
-        <a class="btn sec sm" href="{{ route('units.qr', $unit) }}" download="{{ $unit->code }}.svg">Descargar SVG</a>
+        @if ($unit->article->shared_qr)
+            {{-- El artículo usa un solo QR: la unidad no lleva etiqueta propia --}}
+            <div class="qr" style="margin:0 auto">{!! $unit->article->qrSvg() !!}</div>
+            <p class="hint">Esta unidad no lleva etiqueta propia: <b>{{ $unit->article->reference }}</b> usa un solo QR para todas sus unidades.</p>
+            <a class="btn sec sm" href="{{ route('articles.labels', $unit->article) }}">Etiqueta del artículo</a>
+        @else
+            <div class="qr" style="margin:0 auto">{!! $unit->qrSvg() !!}</div>
+            <div class="mono muted" style="word-break:break-all;margin:8px 0">{{ $unit->qrUrl() }}</div>
+            <a class="btn sec sm" href="{{ route('units.qr', $unit) }}" download="{{ $unit->code }}.svg">Descargar SVG</a>
+        @endif
     </div>
     <form class="card" method="post" action="{{ route('units.update', $unit) }}">
         @csrf @method('patch')
