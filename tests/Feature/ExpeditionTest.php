@@ -10,6 +10,7 @@ use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
 use App\Support\Expedition;
+use App\Support\Labels;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -66,7 +67,7 @@ class ExpeditionTest extends TestCase
         $this->assertSame(3, preg_match_all('#/Type\s*/Page[^s]#', $pdf)); // una página por unidad
         $this->assertMatchesRegularExpression('#/MediaBox\s*\[\s*0\.?0*\s+0\.?0*\s+175\.7\d*\s+85\.0\d*#', $pdf); // 62 × 30 mm
 
-        $html = view('pdf.labels', ['units' => $sofa->units()->orderBy('code')->get()])->render();
+        $html = view('pdf.labels', ['items' => $sofa->units()->get()->map(fn ($u) => Labels::item($u))->all()])->render();
         $this->assertStringContainsString($sofa->units()->orderBy('code')->first()->code, $html);
         $this->assertStringContainsString('Sofá esparto', $html);
 

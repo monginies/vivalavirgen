@@ -28,11 +28,29 @@
     </table>
 </div>
 
+{{-- Artículos con un solo QR: una fila por artículo con las cantidades --}}
+@php($single = $units->reject(fn ($u) => $u->unit->article->shared_qr))
+@php($sharedGroups = $units->filter(fn ($u) => $u->unit->article->shared_qr)->groupBy(fn ($u) => $u->unit->article_id))
 <div class="card table-wrap" style="padding:14px">
     <h2 style="margin-bottom:6px">Unidades {{ $out ? 'escaneadas' : 'del pedido' }} ({{ $units->count() }})</h2>
     <table class="no-stack">
         <tbody>
-        @forelse ($units->sortByDesc($out ? 'out_at' : 'in_at') as $u)
+        @foreach ($sharedGroups as $rows)
+            @php($a = $rows->first()->unit->article)
+            @php($c = ['out' => $rows->filter->isOut()->count(), 'ok' => $rows->where('return_status', 'ok')->count(), 'damaged' => $rows->where('return_status', 'damaged')->count(), 'lost' => $rows->where('return_status', 'lost')->count()])
+            <tr>
+                <td><span class="mono">{{ $a->reference }}</span> <span class="badge grey">un solo QR</span><br><span class="muted" style="font-size:13px">{{ $a->name }}</span></td>
+                <td style="text-align:right">
+                    @if ($out)
+                        <b>{{ $rows->count() }}</b> salen
+                    @else
+                        <span style="font-size:13px">{{ $c['ok'] }} bien · {{ $c['damaged'] }} rotas · {{ $c['lost'] }} perdidas @if ($c['out'])· <b>{{ $c['out'] }} sin contar</b>@endif</span>
+                    @endif
+                    <br><button type="button" class="btn sec sm" style="margin-top:4px" data-article="{{ $a->reference }}">{{ $out ? 'Cambiar' : 'Contar' }}</button>
+                </td>
+            </tr>
+        @endforeach
+        @forelse ($single->sortByDesc($out ? 'out_at' : 'in_at') as $u)
             <tr>
                 <td><span class="mono">{{ $u->unit->code }}</span><br><span class="muted" style="font-size:13px">{{ $u->unit->article->name }}</span></td>
                 <td style="text-align:right">
@@ -53,7 +71,7 @@
                 </td>
             </tr>
         @empty
-            <tr><td colspan="2" class="empty">{{ $out ? 'Aún no has escaneado ninguna unidad.' : '—' }}</td></tr>
+            @if ($sharedGroups->isEmpty())<tr><td colspan="2" class="empty">{{ $out ? 'Aún no has escaneado ninguna unidad.' : '—' }}</td></tr>@endif
         @endforelse
         </tbody>
     </table>

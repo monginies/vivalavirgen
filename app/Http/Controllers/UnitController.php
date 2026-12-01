@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UnitStatus;
+use App\Models\Article;
 use App\Models\Unit;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -12,7 +13,17 @@ class UnitController extends Controller
     /** Destino de la URL impresa en el QR. */
     public function resolve(string $token)
     {
-        $unit = Unit::where('qr_token', $token)->firstOrFail();
+        $unit = Unit::where('qr_token', $token)->first();
+        if (! $unit) {
+            // QR único de un artículo (velas, cristalería…)
+            $article = Article::where('shared_qr', true)->where('qr_token', $token)->firstOrFail();
+            if (auth()->user()->isLogistics()) {
+                return redirect()->route('expeditions.index')
+                    ->with('error', "Etiqueta {$article->reference} ({$article->name}). Para dar salida o entrada, abre la expedición y usa «Dar salida» o «Dar entrada».");
+            }
+
+            return redirect()->route('articles.show', $article);
+        }
         if (auth()->user()->isLogistics()) {
             return redirect()->route('expeditions.index')
                 ->with('error', "Etiqueta {$unit->code} ({$unit->article->name}). Para dar salida o entrada, abre la expedición y usa «Dar salida» o «Dar entrada».");

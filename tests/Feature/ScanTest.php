@@ -112,4 +112,58 @@ class ScanTest extends TestCase
         $this->assertSame(UnitStatus::Available, $c1->fresh()->status);
         $this->scan('salida', $c1->code, $other)->assertJson(['level' => 'ok']);
     }
+
+    public function test_shared_qr_article_goes_out_and_in_by_quantity(): void
+    {
+        // Vela que ya existía con 50 unidades y se pasa a «un solo QR»
+        $candle = Article::create(['category_id' => $this->chair->category_id, 'reference' => 'SAL-0099', 'name' => 'Vela blanca',
+            'rental_price' => 1, 'replacement_price' => 2, 'active' => true]);
+        $candle->addUnits(50);
+        $this->actingAs($this->user)->put(route('articles.update', $candle), [
+            'category_id' => $candle->category_id, 'name' => 'Vela blanca', 'rental_price' => 1, 'replacement_price' => 2, 'active' => 1, 'shared_qr' => 1,
+        ])->assertSessionHasNoErrors();
+        $candle->refresh();
+        $this->assertTrue($candle->shared_qr);
+        $this->assertNotNull($candle->qr_token);
+
+        // Una sola etiqueta y su QR abre la ficha del artículo
+        $this->actingAs($this->user)->get(route('articles.labels', $candle))->assertOk()->assertSee('un solo QR para todas sus unidades', false);
+        $pdf = $this->actingAs($this->user)->get(route('articles.labels.pdf', $candle))->assertOk()->getContent();
+        $this->assertSame(1, preg_match_all('#/Type\s*/Page[^s]#', $pdf));
+        $this->actingAs($this->user)->get($candle->qrUrl())->assertRedirect(route('articles.show', $candle));
+
+        // Salida: al escanear se pide la cantidad
+        $order = $this->paidOrder([[$candle->id, 30]]);
+        $this->scan('salida', $candle->qrUrl(), $order)->assertJson(['level' => 'ask', 'ask' => ['needed' => 30, 'available' => 50, 'outNow' => 0]]);
+        $bulk = fn ($mode, $data) => $this->actingAs($this->user)->postJson(route('scan.bulk', [$order, $mode, $candle]), $data);
+        $bulk('salida', ['quantity' => 30])->assertJson(['level' => 'ok'])->assertJsonPath('html', fn ($h) => str_contains($h, '<b>30</b> salen'));
+        $this->assertSame(30, $candle->units()->where('status', UnitStatus::Rented)->count());
+        $bulk('salida', ['quantity' => 60])->assertJson(['level' => 'error']);
+        $bulk('salida', ['quantity' => 25])->assertJson(['level' => 'warn']); // se corrige a la baja
+        $this->assertSame(25, $candle->units()->where('status', UnitStatus::Rented)->count());
+        $this->scan('salida', 'SAL-0099', $order)->assertJson(['level' => 'ask', 'ask' => ['outNow' => 25]]); // también por referencia
+        $this->actingAs($this->user)->post(route('scan.finish', [$order, 'salida']));
+        $this->assertSame(OrderStatus::Delivered, $order->fresh()->status);
+
+        // Entrada: bien, rotas y perdidas; rotas y perdidas a «De baja»
+        $this->scan('entrada', $candle->qrUrl(), $order)->assertJson(['level' => 'ask', 'ask' => ['out' => 25]]);
+        $bulk('entrada', ['ok' => 20, 'damaged' => 4, 'lost' => 3])->assertJson(['level' => 'error']); // 27 > 25
+        $bulk('entrada', ['ok' => 20, 'damaged' => 3, 'lost' => 1])->assertJson(['level' => 'warn'])
+            ->assertJsonPath('message', 'SAL-0099 Vela blanca: 20 bien, 3 rotas, 1 perdida, 1 sin contar.');
+        $counts = $candle->units()->get()->countBy(fn ($u) => $u->status->value);
+        $this->assertSame([45, 4, 1], [$counts['available'], $counts['retired'], $counts['rented']]);
+        $this->assertSame(3, $order->units()->where('return_status', 'damaged')->count()); // queda registrado para cobrarlas
+        $bulk('entrada', ['ok' => 21, 'damaged' => 3, 'lost' => 1])->assertJson(['level' => 'ok']);
+        $this->assertSame(0, $candle->units()->where('status', UnitStatus::Rented)->count());
+
+        // Al crear un artículo también se puede marcar; un combinado nunca
+        $this->actingAs($this->user)->post(route('articles.store'), ['category_id' => $candle->category_id, 'name' => 'Copa vino', 'rental_price' => 1,
+            'replacement_price' => 3, 'active' => 1, 'shared_qr' => 1, 'initial_units' => 100]);
+        $glass = Article::where('name', 'Copa vino')->first();
+        $this->assertTrue($glass->shared_qr);
+        $this->assertSame(100, $glass->units()->count());
+        $this->actingAs($this->user)->post(route('articles.store'), ['category_id' => $candle->category_id, 'name' => 'Pack', 'rental_price' => 1,
+            'replacement_price' => 0, 'active' => 1, 'shared_qr' => 1, 'is_bundle' => 1, 'components' => [['article_id' => $glass->id, 'quantity' => 2]]]);
+        $this->assertFalse(Article::where('name', 'Pack')->first()->shared_qr);
+    }
 }

@@ -16,12 +16,12 @@
 </style>
 </head>
 <body>
-@foreach ($units as $u)
+@foreach ($items as $it)
     <div class="label">
-        <img class="qr" src="data:image/svg+xml;base64,{{ base64_encode($u->qrSvg()) }}" alt="">
+        <img class="qr" src="data:image/svg+xml;base64,{{ base64_encode($it['svg']) }}" alt="">
         <div class="txt">
-            <div class="code">{{ $u->code }}</div>
-            <div class="name">{{ \Illuminate\Support\Str::limit($u->article->name, 60) }}</div>
+            <div class="code">{{ $it['code'] }}</div>
+            <div class="name">{{ \Illuminate\Support\Str::limit($it['name'], 60) }}</div>
         </div>
         <div class="brand">Viva la Virgen</div>
     </div>

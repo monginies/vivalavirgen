@@ -2,10 +2,9 @@
 
 namespace App\Support;
 
+use App\Models\Article;
 use App\Models\Unit;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Support\Collection;
 
 /**
  * Etiquetas QR para la Brother QL-700 con cinta continua de 62 mm (DK-22205):
@@ -18,13 +17,29 @@ class Labels
 
     public const HEIGHT_MM = 30;
 
-    /** @param  Collection<int, Unit>  $units */
-    public static function pdf(Collection $units): \Barryvdh\DomPDF\PDF
+    /**
+     * Datos de una etiqueta: una unidad, o el artículo entero si tiene un solo QR.
+     *
+     * @return array{code: string, name: string, note: ?string, svg: string}
+     */
+    public static function item(Unit|Article $x): array
+    {
+        if ($x instanceof Article) {
+            $n = $x->units()->count();
+
+            return ['code' => $x->reference, 'name' => $x->name, 'note' => $n ? "{$n} ".($n === 1 ? 'unidad' : 'unidades') : null, 'svg' => $x->qrSvg()];
+        }
+
+        return ['code' => $x->code, 'name' => $x->article->name, 'note' => null, 'svg' => $x->qrSvg()];
+    }
+
+    /** @param  iterable<Unit|Article>  $things */
+    public static function pdf(iterable $things): \Barryvdh\DomPDF\PDF
     {
         $mm = fn (float $v) => $v / 25.4 * 72;
 
         return Pdf::loadView('pdf.labels', [
-            'units' => $units instanceof EloquentCollection ? $units->loadMissing('article') : $units,
+            'items' => collect($things)->map(fn ($x) => self::item($x))->all(),
         ])->setPaper([0, 0, $mm(self::WIDTH_MM), $mm(self::HEIGHT_MM)]);
     }
 }

@@ -158,10 +158,11 @@ class ArticleController extends Controller
     /** PDF para la Brother QL-700 (cinta continua de 62 mm): una etiqueta de 62 × 30 mm por página. */
     public function labelsPdf(Request $request, Article $article)
     {
-        $units = $this->labelUnits($request, $article);
-        abort_if($units->isEmpty(), 404, 'No hay unidades.');
+        // Un solo QR: una única etiqueta para todo el artículo
+        $things = $article->shared_qr ? [$article] : $this->labelUnits($request, $article);
+        abort_if(! $article->shared_qr && $things->isEmpty(), 404, 'No hay unidades.');
 
-        return Labels::pdf($units)->stream("Etiquetas-{$article->reference}.pdf");
+        return Labels::pdf($things)->stream("Etiquetas-{$article->reference}.pdf");
     }
 
     private function labelUnits(Request $request, Article $article)
@@ -196,6 +197,7 @@ class ArticleController extends Controller
         ]);
         $data['active'] = $request->boolean('active');
         $data['is_bundle'] = $request->boolean('is_bundle');
+        $data['shared_qr'] = ! $data['is_bundle'] && $request->boolean('shared_qr');
         $data['exclusive'] = $request->boolean('exclusive');
         $clients = $data['exclusive'] ? array_values(array_unique(array_map('intval', $data['clients'] ?? []))) : [];
         unset($data['photos'], $data['initial_units'], $data['add_units'], $data['acquired_at'], $data['components'], $data['clients']);

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UnitStatus;
+use App\Support\Qr;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,7 +19,7 @@ class Article extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'category_id', 'is_bundle', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
+        'category_id', 'is_bundle', 'shared_qr', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
         'rental_price', 'replacement_price', 'photo_path', 'notes', 'active',
     ];
 
@@ -29,8 +30,30 @@ class Article extends Model
             'replacement_price' => 'decimal:2',
             'active' => 'boolean',
             'is_bundle' => 'boolean',
+            'shared_qr' => 'boolean',
             'exclusive' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Un solo QR para todas las unidades: el artículo lleva su propio token
+        static::saving(function (Article $a) {
+            if ($a->shared_qr && ! $a->qr_token) {
+                $a->qr_token = (string) Str::uuid();
+            }
+        });
+    }
+
+    /** URL del QR del artículo (solo con shared_qr). */
+    public function qrUrl(): ?string
+    {
+        return $this->qr_token ? route('qr.resolve', $this->qr_token) : null;
+    }
+
+    public function qrSvg(): string
+    {
+        return Qr::svg($this->qrUrl());
     }
 
     public function category(): BelongsTo

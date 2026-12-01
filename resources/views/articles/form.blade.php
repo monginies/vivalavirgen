@@ -43,6 +43,12 @@
         <div class="hint">No tiene unidades propias. Al alquilarlo se reservan sus piezas, que dejan de estar disponibles sueltas en esas fechas. Su precio es el de esta ficha, no la suma de las piezas.</div>
         @error('is_bundle')<div class="err">{{ $message }}</div>@enderror
     </div>
+    <div class="field" id="shared-qr-field">
+        <label class="check"><input type="hidden" name="shared_qr" value="0"><input type="checkbox" name="shared_qr" value="1" @checked(old('shared_qr', $article->shared_qr))> Un solo QR para todas las unidades</label>
+        <div class="hint">Para artículos pequeños con muchas unidades (velas, cristalería): una sola etiqueta para la caja o la balda en lugar de una por unidad.
+            Al dar salida y entrada se indica cuántas salen y cuántas vuelven bien, rotas o perdidas; las rotas y perdidas pasan a «De baja».
+            @if ($article->exists && ! $article->shared_qr && $article->units()->exists()) Si lo marcas, las etiquetas que ya tengan sus unidades dejan de hacer falta.@endif</div>
+    </div>
     <div class="field" id="bundle-parts" @if (! $isBundle) hidden @endif>
         <label>Piezas del combinado</label>
         @error('components')<div class="err">{{ $message }}</div>@enderror
@@ -102,8 +108,8 @@
     const ex = document.getElementById('f-exclusive'), exBox = document.getElementById('exclusive-clients');
     ex.addEventListener('change', () => exBox.hidden = !ex.checked);
     const box = document.getElementById('f-is_bundle'), parts = document.getElementById('bundle-parts');
-    const units = document.getElementById('units-field');
-    const sync = () => { parts.hidden = !box.checked; if (units) units.hidden = box.checked; };
+    const units = document.getElementById('units-field'), shared = document.getElementById('shared-qr-field');
+    const sync = () => { parts.hidden = !box.checked; if (units) units.hidden = box.checked; shared.hidden = box.checked; };
     box.addEventListener('change', sync); sync();
     const tbody = document.querySelector('#parts tbody');
     let next = tbody.rows.length;

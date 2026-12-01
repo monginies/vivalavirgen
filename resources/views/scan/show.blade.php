@@ -29,6 +29,22 @@
     </form>
 </div>
 
+{{-- Cantidades de un artículo con un solo QR (velas, cristalería) --}}
+<div class="card" id="qty-box" hidden style="padding:14px;border:2px solid var(--sage-deep)">
+    <h2 id="qty-title" style="margin-bottom:4px"></h2>
+    <p class="hint" id="qty-hint" style="margin:0 0 10px"></p>
+    <form id="qty-form" class="grid" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;align-items:end">
+        @if ($mode === 'salida')
+            <div class="field" style="margin:0"><label for="q-quantity">Salen</label><input id="q-quantity" name="quantity" type="number" min="0" inputmode="numeric" required></div>
+        @else
+            <div class="field" style="margin:0"><label for="q-ok">Vuelven bien</label><input id="q-ok" name="ok" type="number" min="0" inputmode="numeric" required></div>
+            <div class="field" style="margin:0"><label for="q-damaged">Rotas</label><input id="q-damaged" name="damaged" type="number" min="0" inputmode="numeric" required></div>
+            <div class="field" style="margin:0"><label for="q-lost">Perdidas</label><input id="q-lost" name="lost" type="number" min="0" inputmode="numeric" required></div>
+        @endif
+        <div class="actions" style="grid-column:1/-1"><button class="btn">Guardar</button><button type="button" class="btn sec" id="qty-cancel">Cancelar</button></div>
+    </form>
+</div>
+
 <div id="scan-list">@include('scan._list')</div>
 
 <form method="post" action="{{ route('scan.finish', [$order, $mode]) }}" onsubmit="return confirm(@js($mode === 'salida' ? '¿Terminar la salida? El pedido pasará a «Entregado».' : '¿Terminar la entrada? El pedido pasará a «Devuelto».'))">
@@ -58,7 +74,7 @@ document.querySelectorAll('[data-help-toggle]').forEach(b => b.addEventListener(
 
     function feedback(level, text) {
         msg.style.display = 'block';
-        msg.className = 'flash ' + (level === 'ok' ? 'ok' : 'ko');
+        msg.className = 'flash ' + (level === 'ok' || level === 'ask' ? 'ok' : 'ko');
         msg.style.background = level === 'warn' ? '#f5ead6' : '';
         msg.textContent = text;
         if (navigator.vibrate) navigator.vibrate(level === 'ok' ? 80 : [80, 60, 80]);
@@ -78,6 +94,7 @@ document.querySelectorAll('[data-help-toggle]').forEach(b => b.addEventListener(
             if (!r.ok) throw new Error(j.message || 'Error');
             feedback(j.level, j.message);
             list.innerHTML = j.html;
+            if (j.ask) askQty(j.ask); else if (j.level !== 'error') qtyBox.hidden = true;
         } catch (e) {
             feedback('error', e.message || 'No se ha podido guardar. Revisa la conexión.');
         } finally { busy = false; }
@@ -126,7 +143,35 @@ document.querySelectorAll('[data-help-toggle]').forEach(b => b.addEventListener(
         if (input.value.trim()) { send(scanUrl, {code: input.value.trim()}); input.value = ''; }
     });
 
+    // Cuadro de cantidades (artículos con un solo QR)
+    const qtyBox = document.getElementById('qty-box'), qtyForm = document.getElementById('qty-form');
+    let qtyUrl = null;
+    function askQty(a) {
+        qtyUrl = a.url;
+        document.getElementById('qty-title').textContent = a.label;
+        const f = qtyForm.elements;
+        if (a.mode === 'salida') {
+            document.getElementById('qty-hint').textContent = `El pedido lleva ${a.needed}. Disponibles en el almacén: ${a.available + a.outNow}.`;
+            f.quantity.value = a.outNow || a.needed;
+        } else {
+            document.getElementById('qty-hint').textContent = `Salieron ${a.out}. Las rotas y perdidas pasan a «De baja» y se pueden cobrar.`;
+            const counted = a.ok + a.damaged + a.lost;
+            f.ok.value = counted ? a.ok : a.out; f.damaged.value = a.damaged; f.lost.value = a.lost;
+        }
+        qtyBox.hidden = false;
+        qtyBox.scrollIntoView({behavior: 'smooth', block: 'center'});
+        setTimeout(() => qtyForm.querySelector('input').select(), 300);
+    }
+    qtyForm.addEventListener('submit', e => {
+        e.preventDefault();
+        const body = Object.fromEntries([...new FormData(qtyForm)].map(([k, v]) => [k, parseInt(v) || 0]));
+        send(qtyUrl, body);
+    });
+    document.getElementById('qty-cancel').addEventListener('click', () => { qtyBox.hidden = true; });
+
     list.addEventListener('click', e => {
+        const a = e.target.closest('button[data-article]');
+        if (a) { send(scanUrl, {code: a.dataset.article}); return; }
         const b = e.target.closest('button[data-unit]');
         if (!b) return;
         send(unitUrl.replace('__UNIT__', b.dataset.unit), b.dataset.status ? {status: b.dataset.status} : {});

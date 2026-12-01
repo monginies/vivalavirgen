@@ -11,6 +11,7 @@ use App\Models\Unit;
 use App\Services\Availability;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -36,9 +37,17 @@ class ScanController extends Controller
         $this->authorizeMode($order, $mode);
         $code = trim((string) $request->validate(['code' => ['required', 'string', 'max:500']])['code']);
 
-        [$level, $message] = DB::transaction(function () use ($order, $mode, $code) {
+        $ask = null;
+        [$level, $message] = DB::transaction(function () use ($order, $mode, $code, &$ask) {
             $unit = $this->findUnit($code);
             if (! $unit) {
+                // QR único de un artículo (velas, cristalería…): se pide la cantidad
+                if ($article = $this->findSharedArticle($code)) {
+                    $ask = $this->askData($order, $mode, $article);
+
+                    return ['ask', "{$article->reference} {$article->name}: ".($mode === 'salida' ? 'indica cuántas salen.' : 'indica cuántas vuelven.')];
+                }
+
                 return ['error', "No se reconoce el código «{$code}»."];
             }
             $unit = Unit::whereKey($unit->id)->lockForUpdate()->first();
@@ -48,6 +57,79 @@ class ScanController extends Controller
             return $mode === 'salida'
                 ? $this->checkOut($order, $unit, $existing, $label)
                 : $this->checkIn($unit, $existing, $label);
+        });
+
+        return $this->respond($order, $mode, $level, $message, $ask);
+    }
+
+    /**
+     * Artículo con un solo QR: fija cuántas unidades salen (salida) o cómo vuelven
+     * (entrada: bien, rotas, perdidas). Las cantidades son totales, así que se puede
+     * corregir volviendo a escanear o pulsando «Cambiar».
+     */
+    public function bulk(Request $request, Order $order, string $mode, Article $article): JsonResponse
+    {
+        $this->authorizeMode($order, $mode);
+        abort_unless($article->shared_qr, 404);
+        $label = "{$article->reference} {$article->name}";
+
+        if ($mode === 'salida') {
+            $n = (int) $request->validate(['quantity' => ['required', 'integer', 'min:0', 'max:10000']])['quantity'];
+            [$level, $message] = DB::transaction(function () use ($order, $article, $n, $label) {
+                $rows = $this->articleRows($order, $article)->filter->isOut()->sortByDesc('id')->values();
+                $current = $rows->count();
+                if ($n > $current) {
+                    $units = Unit::where('article_id', $article->id)->where('status', UnitStatus::Available)
+                        ->orderBy('code')->lockForUpdate()->limit($n - $current)->get();
+                    if ($units->count() < $n - $current) {
+                        return ['error', "{$label}: solo hay ".($current + $units->count()).' disponibles para salir.'];
+                    }
+                    foreach ($units as $unit) {
+                        OrderUnit::create(['order_id' => $order->id, 'unit_id' => $unit->id, 'out_at' => now(), 'out_by' => auth()->id()]);
+                        $unit->update(['status' => UnitStatus::Rented]);
+                    }
+                } else {
+                    foreach ($rows->take($current - $n) as $row) {
+                        $row->unit->update(['status' => UnitStatus::Available]);
+                        $row->delete();
+                    }
+                }
+                $needed = Availability::expand($order->lines()->get())[$article->id] ?? 0;
+                if (! $needed) {
+                    return ['warn', "{$label}: salen {$n}, pero no está en el pedido."];
+                }
+
+                return $n === $needed ? ['ok', "{$label}: salen {$n} ✓"]
+                    : ['warn', "{$label}: salen {$n} y el pedido lleva {$needed}."];
+            });
+
+            return $this->respond($order, $mode, $level, $message);
+        }
+
+        $v = $request->validate([
+            'ok' => ['required', 'integer', 'min:0', 'max:10000'],
+            'damaged' => ['required', 'integer', 'min:0', 'max:10000'],
+            'lost' => ['required', 'integer', 'min:0', 'max:10000'],
+        ]);
+        [$level, $message] = DB::transaction(function () use ($order, $article, $v, $label) {
+            $rows = $this->articleRows($order, $article)->sortBy('id')->values();
+            $total = $rows->count();
+            if ($total < $v['ok'] + $v['damaged'] + $v['lost']) {
+                return ['error', "{$label}: salieron {$total}; no pueden volver más."];
+            }
+            foreach ($rows as $i => $row) {
+                $status = match (true) {
+                    $i < $v['ok'] => 'ok',
+                    $i < $v['ok'] + $v['damaged'] => 'damaged',
+                    $i < $v['ok'] + $v['damaged'] + $v['lost'] => 'lost',
+                    default => null,
+                };
+                $this->setReturn($row, $row->unit, $status, retireDamaged: true);
+            }
+            $pending = $total - $v['ok'] - $v['damaged'] - $v['lost'];
+            $text = "{$label}: {$v['ok']} bien, {$v['damaged']} ".($v['damaged'] === 1 ? 'rota' : 'rotas').", {$v['lost']} ".($v['lost'] === 1 ? 'perdida' : 'perdidas');
+
+            return $pending ? ['warn', $text.", {$pending} sin contar."] : ['ok', $text.' ✓'];
         });
 
         return $this->respond($order, $mode, $level, $message);
@@ -147,8 +229,11 @@ class ScanController extends Controller
         return ['ok', "{$label} ✓ devuelta"];
     }
 
-    /** Estado de vuelta de una unidad y su efecto en el stock. null = sigue fuera. */
-    private function setReturn(OrderUnit $row, Unit $unit, ?string $status): void
+    /**
+     * Estado de vuelta de una unidad y su efecto en el stock. null = sigue fuera.
+     * Con un solo QR (velas, cristalería) lo roto no se repara: pasa a «De baja».
+     */
+    private function setReturn(OrderUnit $row, Unit $unit, ?string $status, bool $retireDamaged = false): void
     {
         $row->update([
             'return_status' => $status,
@@ -157,7 +242,7 @@ class ScanController extends Controller
         ]);
         $unit->update(['status' => match ($status) {
             'ok' => UnitStatus::Available,
-            'damaged' => UnitStatus::Maintenance,
+            'damaged' => $retireDamaged ? UnitStatus::Retired : UnitStatus::Maintenance,
             'lost' => UnitStatus::Retired,
             null => UnitStatus::Rented,
         }]);
@@ -170,6 +255,43 @@ class ScanController extends Controller
 
         return Unit::with('article')->where('qr_token', $token)->first()
             ?? Unit::with('article')->where('code', strtoupper($code))->first();
+    }
+
+    /** Artículo con un solo QR, por la URL o el token del QR, o por su referencia (COP-0003). */
+    private function findSharedArticle(string $code): ?Article
+    {
+        $token = Str::contains($code, '/q/') ? Str::afterLast(rtrim(strtok($code, '?#'), '/'), '/q/') : $code;
+
+        return Article::where('shared_qr', true)
+            ->where(fn ($q) => $q->where('qr_token', $token)->orWhere('reference', strtoupper($code)))
+            ->first();
+    }
+
+    /** @return Collection<int, OrderUnit> unidades de ese artículo en el pedido */
+    private function articleRows(Order $order, Article $article)
+    {
+        return OrderUnit::where('order_id', $order->id)
+            ->whereHas('unit', fn ($q) => $q->where('article_id', $article->id))
+            ->with('unit')->lockForUpdate()->get();
+    }
+
+    /** Lo que necesita el cuadro de cantidades de un artículo con un solo QR. */
+    private function askData(Order $order, string $mode, Article $article): array
+    {
+        $rows = $this->articleRows($order, $article);
+
+        return [
+            'url' => route('scan.bulk', [$order, $mode, $article]),
+            'label' => "{$article->reference} {$article->name}",
+            'mode' => $mode,
+            'needed' => Availability::expand($order->lines()->get())[$article->id] ?? 0,
+            'out' => $rows->count(),
+            'outNow' => $rows->filter->isOut()->count(),
+            'available' => Unit::where('article_id', $article->id)->where('status', UnitStatus::Available)->count(),
+            'ok' => $rows->where('return_status', 'ok')->count(),
+            'damaged' => $rows->where('return_status', 'damaged')->count(),
+            'lost' => $rows->where('return_status', 'lost')->count(),
+        ];
     }
 
     private function authorizeMode(Order $order, string $mode): void
@@ -204,11 +326,12 @@ class ScanController extends Controller
         ];
     }
 
-    private function respond(Order $order, string $mode, string $level, string $message): JsonResponse
+    private function respond(Order $order, string $mode, string $level, string $message, ?array $ask = null): JsonResponse
     {
         return response()->json([
             'level' => $level,
             'message' => $message,
+            'ask' => $ask,
             'html' => view('scan._list', ['order' => $order, 'mode' => $mode] + $this->state($order))->render(),
         ]);
     }

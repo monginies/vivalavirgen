@@ -127,6 +127,7 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
         Route::get('orders/{order}/escaneo/{mode}', [ScanController::class, 'show'])->name('scan.show');
         Route::post('orders/{order}/escaneo/{mode}', [ScanController::class, 'scan'])->name('scan.scan');
         Route::post('orders/{order}/escaneo/{mode}/terminar', [ScanController::class, 'finish'])->name('scan.finish');
+        Route::post('orders/{order}/escaneo/{mode}/articulo/{article}', [ScanController::class, 'bulk'])->name('scan.bulk');
         Route::post('orders/{order}/escaneo/{mode}/{unit}', [ScanController::class, 'update'])->whereNumber('unit')->name('scan.update');
         Route::get('orders/{order}/proforma', [OrderController::class, 'proforma'])->name('orders.proforma');
         Route::post('orders/{order}/proforma', [OrderController::class, 'sendProforma'])->name('orders.proforma.send');

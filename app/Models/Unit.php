@@ -3,8 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UnitStatus;
-use chillerlan\QRCode\QRCode;
-use chillerlan\QRCode\QROptions;
+use App\Support\Qr;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -37,15 +36,6 @@ class Unit extends Model
     /** SVG del QR listo para incrustar en la página. */
     public function qrSvg(): string
     {
-        $options = new QROptions([
-            'outputType' => 'svg',
-            'outputBase64' => false,
-            'eccLevel' => 'M',
-            'addQuietzone' => true,
-            'quietzoneSize' => 1,
-            'svgAddXmlHeader' => false,
-        ]);
-
-        return (new QRCode($options))->render($this->qrUrl());
+        return Qr::svg($this->qrUrl());
     }
 }
