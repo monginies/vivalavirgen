@@ -75,7 +75,7 @@ class ArticleController extends Controller
             }
         }
         if (! $article->is_bundle && $units = (int) $request->input('initial_units')) {
-            $article->addUnits($units);
+            $article->addUnits($units, $request->input('acquired_at'));
         }
 
         return redirect()->route('articles.show', $article)->with('status', 'Artículo creado.');
@@ -113,8 +113,15 @@ class ArticleController extends Controller
             $article->components()->sync($components);
             $article->clients()->sync($clients);
         });
+        // Unidades nuevas desde el formulario de edición (cada una con su código y QR)
+        $added = $article->is_bundle ? 0 : (int) $request->input('add_units');
+        if ($added) {
+            $article->addUnits($added, $request->input('acquired_at'));
+        }
 
-        return redirect()->route('articles.show', $article)->with('status', 'Artículo actualizado.');
+        return redirect()->route('articles.show', $article)->with('status', $added
+            ? 'Artículo actualizado. '.($added === 1 ? 'Se ha añadido 1 unidad.' : "Se han añadido {$added} unidades.")
+            : 'Artículo actualizado.');
     }
 
     public function destroy(Article $article)
@@ -179,6 +186,8 @@ class ArticleController extends Controller
             'photos' => $article ? ['prohibited'] : ['nullable', 'array', 'max:20'],
             'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp,gif', 'max:20480'],
             'initial_units' => $article ? ['prohibited'] : ['nullable', 'integer', 'min:0', 'max:500'],
+            'add_units' => $article ? ['nullable', 'integer', 'min:0', 'max:500'] : ['prohibited'],
+            'acquired_at' => ['nullable', 'date'],
             'components' => ['nullable', 'array', 'max:50'],
             'components.*.article_id' => ['nullable', Rule::exists('articles', 'id')->whereNull('deleted_at')],
             'components.*.quantity' => ['nullable', 'integer', 'min:1', 'max:1000'],
@@ -189,7 +198,7 @@ class ArticleController extends Controller
         $data['is_bundle'] = $request->boolean('is_bundle');
         $data['exclusive'] = $request->boolean('exclusive');
         $clients = $data['exclusive'] ? array_values(array_unique(array_map('intval', $data['clients'] ?? []))) : [];
-        unset($data['photos'], $data['initial_units'], $data['components'], $data['clients']);
+        unset($data['photos'], $data['initial_units'], $data['add_units'], $data['acquired_at'], $data['components'], $data['clients']);
 
         $components = [];
         if ($data['is_bundle']) {

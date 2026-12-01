@@ -29,6 +29,7 @@
         @include('partials.field', ['name' => 'replacement_price', 'label' => 'Coste de reposición por unidad (€)', 'value' => $article->replacement_price ?? 0, 'type' => 'number', 'step' => '0.01', 'min' => 0, 'required' => true])
     </div>
     @include('articles._photos', ['embedded' => true])
+    @include('articles._units-field')
     @include('partials.field', ['name' => 'notes', 'label' => 'Notas internas', 'value' => $article->notes, 'type' => 'textarea'])
     @php
         $isBundle = (bool) old('is_bundle', $article->is_bundle);
@@ -88,10 +89,6 @@
         @error('clients')<div class="err">{{ $message }}</div>@enderror
         @error('clients.*')<div class="err">{{ $message }}</div>@enderror
     </div>
-    @unless ($article->exists)
-        @include('partials.field', ['name' => 'initial_units', 'label' => 'Unidades iniciales', 'value' => 0, 'type' => 'number', 'step' => 1, 'min' => 0,
-            'hint' => 'Se crearán con su código y QR. Puedes añadir más después.'])
-    @endunless
     <div class="field"><label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" @checked(old('active', $article->active))> Activo (disponible para alquilar)</label></div>
     <div class="actions">
         <button class="btn">Guardar</button>
@@ -103,7 +100,7 @@
     const ex = document.getElementById('f-exclusive'), exBox = document.getElementById('exclusive-clients');
     ex.addEventListener('change', () => exBox.hidden = !ex.checked);
     const box = document.getElementById('f-is_bundle'), parts = document.getElementById('bundle-parts');
-    const units = document.getElementById('f-initial_units')?.closest('.field');
+    const units = document.getElementById('units-field');
     const sync = () => { parts.hidden = !box.checked; if (units) units.hidden = box.checked; };
     box.addEventListener('change', sync); sync();
     const tbody = document.querySelector('#parts tbody');

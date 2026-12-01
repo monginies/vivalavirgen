@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UnitStatus;
 use App\Models\Article;
 use App\Models\Category;
 use App\Models\User;
@@ -74,6 +75,32 @@ class PhotosTest extends TestCase
             'photos' => [UploadedFile::fake()->image('x.jpg'), UploadedFile::fake()->image('y.jpg')],
         ])->assertRedirect();
         $this->assertSame(2, Article::where('name', 'Mesa')->first()->photos()->count());
+    }
+
+    public function test_units_can_be_added_from_the_edit_form(): void
+    {
+        $a = $this->article();
+        $a->addUnits(3);
+        $a->units()->first()->update(['status' => UnitStatus::Maintenance]);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('articles.edit', $a))->assertOk()
+            ->assertSee('Tiene <b>3</b> unidades', false)->assertSee('Disponible: 2')->assertSee('name="add_units"', false)->assertSee('+10');
+
+        $data = ['category_id' => $a->category_id, 'name' => $a->name, 'rental_price' => 5, 'replacement_price' => 50, 'active' => 1];
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['add_units' => 5, 'acquired_at' => '2026-12-01'])
+            ->assertRedirect(route('articles.show', $a))->assertSessionHas('status', 'Artículo actualizado. Se han añadido 5 unidades.');
+        $this->assertSame(8, $a->units()->count());
+        $this->assertSame('2026-12-01', $a->units()->reorder()->orderByDesc('id')->first()->acquired_at->toDateString());
+        $this->assertSame($a->reference.'-008', $a->units()->reorder()->orderByDesc('id')->value('code'));
+
+        // Sin añadir nada, todo sigue igual
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['add_units' => 0])->assertSessionHas('status', 'Artículo actualizado.');
+        $this->assertSame(8, $a->units()->count());
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['add_units' => 900])->assertSessionHasErrors('add_units');
+
+        // Al crear se usa el mismo apartado
+        $this->actingAs($user)->get(route('articles.create'))->assertOk()->assertSee('name="initial_units"', false)->assertSee('Cada unidad es una pieza física');
     }
 
     public function test_edit_form_shows_thumbnails_and_camera(): void
