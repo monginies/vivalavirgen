@@ -1,42 +1,78 @@
-{{-- Fotos del artículo: galería y subida de varias a la vez (se reducen en el navegador antes de subirlas) --}}
-<div class="card" id="photos-card">
-    <div class="head" style="margin-bottom:12px"><h2 style="margin:0">Fotos <span class="muted" id="photo-count" style="font-family:var(--sans);font-weight:400;font-size:14px">{{ $article->photos->count() ?: '' }}</span></h2></div>
+{{--
+    Fotos del artículo: miniaturas, principal, quitar y añadir (desde el ordenador, la galería o la cámara del móvil).
+    Las fotos se reducen en el navegador (1600 px, JPEG; también convierte HEIC) antes de subirlas.
+    - Artículo guardado: todo va por fetch, sin recargar ni anidar formularios, así que sirve
+      dentro del formulario de edición sin perder lo que se esté escribiendo.
+    - Artículo nuevo: las fotos elegidas se acumulan en el campo photos[] y se suben al guardar.
+    Parámetro: $embedded (true dentro de un formulario: sin tarjeta propia).
+--}}
+@php($embedded ??= false)
+@php($saved = $article->exists)
+@php($storeUrl = $saved ? route('article-photos.store', $article) : null)
+<div @class(['card' => ! $embedded, 'field' => $embedded]) id="photos-card">
+    @if ($embedded)
+        <label>Fotos</label>
+    @else
+        <div class="head" style="margin-bottom:12px"><h2 style="margin:0">Fotos</h2></div>
+    @endif
+    <p class="hint" style="margin:0 0 10px">
+        <span id="photo-count">{{ $saved ? ($article->photos->count() ? $article->photos->count().' '.($article->photos->count() === 1 ? 'foto' : 'fotos').'. ' : 'Este artículo aún no tiene fotos. ') : '' }}</span>
+        La primera es la <b>principal</b>: es la que sale en la web y en los listados.@if ($saved) Pulsa ★ para hacer principal otra foto y × para quitarla.@endif
+    </p>
     <div class="gallery" id="gallery">
-        @foreach ($article->photos as $p)
-            <figure class="ph" data-id="{{ $p->id }}">
-                <a href="{{ $p->url() }}" target="_blank"><img src="{{ $p->thumbUrl() }}" alt="" loading="lazy"></a>
-                @if ($loop->first)<span class="badge green ph-main">Principal</span>@endif
-                <figcaption>
-                    @unless ($loop->first)
-                        <form method="post" action="{{ route('article-photos.main', $p) }}">@csrf<button class="btn sec sm" title="Usar como foto principal">★</button></form>
-                    @endunless
-                    <form method="post" action="{{ route('article-photos.destroy', $p) }}" onsubmit="return confirm('¿Eliminar esta foto?')">@csrf @method('delete')<button class="btn danger sm" title="Eliminar">×</button></form>
-                </figcaption>
-            </figure>
-        @endforeach
+        @if ($saved)
+            @foreach ($article->photos as $p)
+                <figure class="ph" data-id="{{ $p->id }}">
+                    <a href="{{ $p->url() }}" target="_blank"><img src="{{ $p->thumbUrl() }}" alt="" loading="lazy"></a>
+                    <span class="badge green ph-main">Principal</span>
+                    <figcaption>
+                        <button type="button" class="btn sec sm ph-star" data-url="{{ route('article-photos.main', $p) }}" title="Usar como foto principal">★</button>
+                        <button type="button" class="btn danger sm ph-del" data-url="{{ route('article-photos.destroy', $p) }}" title="Quitar esta foto">×</button>
+                    </figcaption>
+                </figure>
+            @endforeach
+        @endif
     </div>
-    <form method="post" action="{{ route('article-photos.store', $article) }}" enctype="multipart/form-data" id="photo-form">
-        @csrf
+    <div class="photo-add">
         <label class="drop" id="drop">
-            <input type="file" name="photos[]" id="photo-input" accept="image/*" multiple>
+            <input type="file" id="photo-input" accept="image/*" multiple @unless ($saved) name="photos[]" @endunless>
             <b>Añadir fotos</b>
-            <span class="muted">Pulsa para elegir varias a la vez, o arrástralas aquí</span>
+            <span class="muted pick-desktop">Pulsa para elegirlas (varias a la vez) o arrástralas aquí</span>
+            <span class="muted pick-mobile">Elegir de la galería</span>
         </label>
-        <noscript><button class="btn" style="margin-top:10px">Subir</button></noscript>
-        <div class="hint" id="photo-status"></div>
-        @error('photos')<div class="err">{{ $message }}</div>@enderror
-        @error('photos.*')<div class="err">{{ $message }}</div>@enderror
-    </form>
+        <label class="drop camera">
+            <input type="file" id="photo-camera" accept="image/*" capture="environment">
+            <b>Hacer foto</b>
+            <span class="muted">Abre la cámara</span>
+        </label>
+    </div>
+    <div class="hint" id="photo-status"></div>
+    @error('photos')<div class="err">{{ $message }}</div>@enderror
+    @error('photos.*')<div class="err">{{ $message }}</div>@enderror
 </div>
+<style>
+    .photo-add{display:grid;grid-template-columns:1fr;gap:10px}
+    .photo-add .camera,.photo-add .pick-mobile{display:none}
+    @media (pointer:coarse){
+        .photo-add{grid-template-columns:1fr 1fr}
+        .photo-add .camera{display:flex}
+        .photo-add .pick-mobile{display:inline}
+        .photo-add .pick-desktop{display:none}
+    }
+    .gallery .ph .ph-main,.gallery .ph:first-child .ph-star{display:none}
+    .gallery .ph:first-child .ph-main{display:inline-block}
+    .ph.new figcaption{left:6px;right:auto}
+</style>
 <script>
 (() => {
-    const input = document.getElementById('photo-input'), drop = document.getElementById('drop');
-    const status = document.getElementById('photo-status');
-    const url = @json(route('article-photos.store', $article));
-    const token = document.querySelector('#photo-form input[name=_token]').value;
+    const saved = @json($saved);
+    const gallery = document.getElementById('gallery'), status = document.getElementById('photo-status');
+    const input = document.getElementById('photo-input'), camera = document.getElementById('photo-camera'), drop = document.getElementById('drop');
+    const count = document.getElementById('photo-count');
+    const token = @json(csrf_token()), storeUrl = @json($storeUrl);
     const MAX = 1600;
 
-    // Reduce la foto a 1600 px en JPEG antes de subirla (más rápido desde el móvil y convierte HEIC en Safari)
+    // Reduce la foto a 1600 px en JPEG (más rápido desde el móvil y convierte HEIC en Safari)
     async function shrink(file) {
         try {
             const bmp = await createImageBitmap(file);
@@ -47,34 +83,104 @@
             ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
             ctx.drawImage(bmp, 0, 0, c.width, c.height);
             const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-            return blob ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}) : file;
+            return blob ? new File([blob], (file.name || 'foto').replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}) : file;
         } catch (e) { return file; }
     }
-
-    async function upload(files) {
-        files = [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
-        if (!files.length) return;
-        let ok = 0, errors = [];
-        for (const [i, f] of files.entries()) {
-            status.className = 'hint';
-            status.textContent = `Subiendo ${i + 1} de ${files.length}…`;
-            const fd = new FormData();
-            fd.append('_token', token);
-            fd.append('photos[]', await shrink(f));
-            try {
-                const res = await fetch(url, {method: 'POST', body: fd, headers: {Accept: 'application/json'}});
-                const data = await res.json();
-                if (!res.ok) throw new Error(data.message || 'Error al subir');
-                ok++;
-            } catch (e) { errors.push(f.name + ': ' + e.message); }
-        }
-        if (errors.length) { status.className = 'err'; status.innerHTML = errors.map(e => e.replace(/</g, '&lt;')).join('<br>'); }
-        if (ok) location.reload();
+    const images = files => [...files].filter(f => f.type.startsWith('image/') || /\.(heic|heif)$/i.test(f.name));
+    const n = () => gallery.querySelectorAll('.ph').length;
+    function recount() {
+        const k = n();
+        if (saved) count.textContent = k ? `${k} ${k === 1 ? 'foto' : 'fotos'}. ` : 'Este artículo aún no tiene fotos. ';
+        else count.textContent = k ? `${k} ${k === 1 ? 'foto elegida' : 'fotos elegidas'}: se subirán al guardar. ` : '';
     }
 
-    input.addEventListener('change', () => upload(input.files));
-    ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
-    ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-    drop.addEventListener('drop', e => upload(e.dataTransfer.files));
+    function figure(thumb, href, buttons) {
+        const f = document.createElement('figure');
+        f.className = 'ph';
+        f.innerHTML = `<a target="_blank"><img alt=""></a><span class="badge green ph-main">Principal</span><figcaption>${buttons}</figcaption>`;
+        f.querySelector('img').src = thumb;
+        if (href) f.querySelector('a').href = href; else f.querySelector('a').removeAttribute('target');
+        gallery.append(f);
+        return f;
+    }
+
+    if (saved) {
+        const send = (url, method) => fetch(url, {method, headers: {'X-CSRF-TOKEN': token, Accept: 'application/json'}})
+            .then(r => { if (!r.ok) throw new Error('No se ha podido guardar el cambio.'); });
+
+        async function upload(files) {
+            files = images(files);
+            if (!files.length) return;
+            const errors = [];
+            for (const [i, f] of files.entries()) {
+                status.className = 'hint';
+                status.textContent = `Subiendo ${i + 1} de ${files.length}…`;
+                const fd = new FormData();
+                fd.append('photos[]', await shrink(f));
+                try {
+                    const res = await fetch(storeUrl, {method: 'POST', body: fd, headers: {'X-CSRF-TOKEN': token, Accept: 'application/json'}});
+                    const data = await res.json();
+                    if (!res.ok) throw new Error(data.message || 'Error al subir');
+                    for (const p of data.photos) {
+                        const fig = figure(p.thumb, p.url, `<button type="button" class="btn sec sm ph-star" title="Usar como foto principal">★</button><button type="button" class="btn danger sm ph-del" title="Quitar esta foto">×</button>`);
+                        fig.dataset.id = p.id;
+                        fig.querySelector('.ph-star').dataset.url = p.main;
+                        fig.querySelector('.ph-del').dataset.url = p.delete;
+                    }
+                } catch (e) { errors.push((f.name || 'Foto') + ': ' + e.message); }
+            }
+            recount();
+            status.className = errors.length ? 'err' : 'hint';
+            status.textContent = errors.length ? errors.join(' · ') : 'Fotos añadidas.';
+        }
+
+        gallery.addEventListener('click', async e => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            const fig = b.closest('.ph');
+            try {
+                if (b.classList.contains('ph-del')) {
+                    if (!confirm('¿Quitar esta foto?')) return;
+                    await send(b.dataset.url, 'DELETE');
+                    fig.remove();
+                } else if (b.classList.contains('ph-star')) {
+                    await send(b.dataset.url, 'POST');
+                    gallery.prepend(fig);
+                }
+                recount();
+                status.className = 'hint'; status.textContent = '';
+            } catch (err) { status.className = 'err'; status.textContent = err.message; }
+        });
+
+        input.addEventListener('change', () => { upload(input.files); input.value = ''; });
+        camera.addEventListener('change', () => { upload(camera.files); camera.value = ''; });
+        ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+        ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+        drop.addEventListener('drop', e => upload(e.dataTransfer.files));
+    } else {
+        // Artículo nuevo: se van juntando (galería, cámara una a una o arrastradas) en el campo photos[]
+        let chosen = [];
+        const sync = () => { const dt = new DataTransfer(); chosen.forEach(f => dt.items.add(f)); input.files = dt.files; };
+        async function add(files) {
+            files = images(files);
+            if (!files.length) return;
+            status.className = 'hint'; status.textContent = 'Preparando fotos…';
+            for (const f of files) {
+                if (chosen.length >= 20) { status.className = 'err'; status.textContent = 'Como máximo 20 fotos al crear el artículo; luego puedes añadir más.'; break; }
+                const small = await shrink(f);
+                chosen.push(small);
+                const fig = figure(URL.createObjectURL(small), null, `<button type="button" class="btn danger sm ph-del" title="Quitar esta foto">×</button>`);
+                fig.classList.add('new');
+                fig.querySelector('.ph-del').onclick = () => { const i = [...gallery.children].indexOf(fig); chosen.splice(i, 1); fig.remove(); sync(); recount(); };
+            }
+            sync(); recount();
+            if (status.textContent === 'Preparando fotos…') status.textContent = '';
+        }
+        input.addEventListener('change', () => { const f = [...input.files]; sync(); add(f); });
+        camera.addEventListener('change', () => { add(camera.files); camera.value = ''; });
+        ['dragenter', 'dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+        ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+        drop.addEventListener('drop', e => add(e.dataTransfer.files));
+    }
 })();
 </script>

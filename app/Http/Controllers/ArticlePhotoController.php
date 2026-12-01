@@ -57,7 +57,7 @@ class ArticlePhotoController extends Controller
             self::renumber($photo->article);
         });
 
-        return back()->with('status', 'Foto principal cambiada.');
+        return $request->expectsJson() ? response()->noContent() : back()->with('status', 'Foto principal cambiada.');
     }
 
     /** @param  array<UploadedFile>  $files */

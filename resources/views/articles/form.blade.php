@@ -28,20 +28,7 @@
         @include('partials.field', ['name' => 'rental_price', 'label' => 'Precio de alquiler (€, sin IVA)', 'value' => $article->rental_price ?? 0, 'type' => 'number', 'step' => '0.01', 'min' => 0, 'required' => true])
         @include('partials.field', ['name' => 'replacement_price', 'label' => 'Coste de reposición por unidad (€)', 'value' => $article->replacement_price ?? 0, 'type' => 'number', 'step' => '0.01', 'min' => 0, 'required' => true])
     </div>
-    @if ($article->exists)
-        <div class="field">
-            <label>Fotos</label>
-            <div class="hint" style="margin:0">Las fotos se añaden, ordenan y eliminan en la <a href="{{ route('articles.show', $article) }}#photos-card">ficha del artículo</a>.</div>
-        </div>
-    @else
-        <div class="field">
-            <label for="f-photos">Fotos</label>
-            <input id="f-photos" type="file" name="photos[]" accept="image/*" multiple>
-            <div class="hint">Puedes elegir varias a la vez (hasta 20). La primera será la principal. Después podrás añadir más desde la ficha.</div>
-            @error('photos')<div class="err">{{ $message }}</div>@enderror
-            @error('photos.*')<div class="err">{{ $message }}</div>@enderror
-        </div>
-    @endif
+    @include('articles._photos', ['embedded' => true])
     @include('partials.field', ['name' => 'notes', 'label' => 'Notas internas', 'value' => $article->notes, 'type' => 'textarea'])
     @php
         $isBundle = (bool) old('is_bundle', $article->is_bundle);

@@ -75,4 +75,37 @@ class PhotosTest extends TestCase
         ])->assertRedirect();
         $this->assertSame(2, Article::where('name', 'Mesa')->first()->photos()->count());
     }
+
+    public function test_edit_form_shows_thumbnails_and_camera(): void
+    {
+        Storage::fake('public');
+        $a = $this->article();
+        $user = User::factory()->create();
+        $this->actingAs($user)->post(route('article-photos.store', $a), ['photos' => [UploadedFile::fake()->image('a.jpg'), UploadedFile::fake()->image('b.jpg')]]);
+        [$first, $second] = $a->photos()->get()->all();
+
+        // Editar: miniaturas de las fotos que ya tiene, sin formularios anidados y con la cámara del móvil
+        $html = $this->actingAs($user)->get(route('articles.edit', $a))->assertOk()
+            ->assertSee($first->thumbUrl())->assertSee($second->thumbUrl())
+            ->assertSee('2 fotos.')->assertSee('Hacer foto')->assertSee('capture="environment"', false)
+            ->assertDontSee('ficha del artículo')->getContent();
+        $form = substr($html, strpos($html, '<form class="card"'));
+        $form = substr($form, 0, strpos($form, '</form>'));
+        $this->assertSame(1, substr_count($form, '<form'), 'Las fotos no deben abrir otro formulario dentro del de edición');
+        $this->assertStringNotContainsString('name="photos[]"', $form); // no se envían con «Guardar»
+
+        // Cambiar la principal sin recargar
+        $this->actingAs($user)->postJson(route('article-photos.main', $second))->assertNoContent();
+        $this->assertSame($second->id, $a->fresh()->mainPhoto->id);
+
+        // Guardar el artículo sigue funcionando
+        $this->actingAs($user)->put(route('articles.update', $a), [
+            'category_id' => $a->category_id, 'name' => 'Mesa nueva', 'rental_price' => 5, 'replacement_price' => 50, 'active' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        // Nuevo: zona para elegir o hacer fotos, que se suben al guardar
+        $this->actingAs($user)->get(route('articles.create'))->assertOk()
+            ->assertSee('name="photos[]"', false)->assertSee('Hacer foto')->assertSee('Añadir fotos');
+        $this->actingAs($user)->get(route('articles.show', $a))->assertOk()->assertSee($first->thumbUrl())->assertSee('Hacer foto');
+    }
 }
