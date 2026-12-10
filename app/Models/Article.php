@@ -21,7 +21,7 @@ class Article extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'category_id', 'is_bundle', 'shared_qr', 'customizable', 'custom_prompt', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
+        'category_id', 'is_bundle', 'shared_qr', 'sold', 'customizable', 'custom_prompt', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
         'rental_price', 'replacement_price', 'photo_path', 'notes', 'active',
     ];
 
@@ -33,6 +33,7 @@ class Article extends Model
             'active' => 'boolean',
             'is_bundle' => 'boolean',
             'shared_qr' => 'boolean',
+            'sold' => 'boolean',
             'customizable' => 'boolean',
             'exclusive' => 'boolean',
         ];
@@ -127,7 +128,7 @@ class Article extends Model
     public function removeUnits(int $count): void
     {
         DB::transaction(function () use ($count) {
-            $rank = [UnitStatus::Retired->value => 0, UnitStatus::Maintenance->value => 1, UnitStatus::Available->value => 2];
+            $rank = [UnitStatus::Sold->value => 0, UnitStatus::Retired->value => 0, UnitStatus::Maintenance->value => 1, UnitStatus::Available->value => 2];
             $candidates = $this->units()->reorder()->lockForUpdate()->get()
                 ->reject(fn (Unit $u) => $u->status === UnitStatus::Rented)
                 ->sort(fn (Unit $a, Unit $b) => [$rank[$a->status->value], strnatcmp($b->code, $a->code)] <=> [$rank[$b->status->value], 0])
@@ -154,7 +155,7 @@ class Article extends Model
         if ($out = $toRemove->first(fn (Unit $u) => $u->status === UnitStatus::Rented)) {
             return "{$out->code} está fuera con un pedido: dale entrada antes de quitarla.";
         }
-        $usable = fn (Unit $u) => ! in_array($u->status, [UnitStatus::Retired, UnitStatus::Maintenance], true);
+        $usable = fn (Unit $u) => ! in_array($u->status, UnitStatus::unusable(), true);
         $after = $this->units()->get()->filter($usable)->count() - $toRemove->filter($usable)->count();
         $needed = (int) (Availability::reserved([$this->id], today(), today()->addYears(2))[$this->id] ?? 0);
         if ($after < $needed) {

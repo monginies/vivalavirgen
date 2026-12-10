@@ -111,6 +111,7 @@
             <td class="muted ref">{{ $a->reference }}</td>
             <td class="name">{{ $a->name }}@if ($a->dimensions)<br><span class="muted" style="font-size:7.5pt">{{ $a->dimensions }}</span>@endif
                 @if ($r['from'])<br><span class="muted" style="font-size:7.5pt">Pieza de: {{ $r['from'] }}</span>@endif
+                @if ($a->sold)<div style="font-size:8pt"><b>Venta: no vuelve</b></div>@endif
                 @if ($r['text'])<div style="margin-top:2px;padding:1mm 2mm;border:0.3mm solid #000;font-size:9pt;white-space:pre-line"><b>Pintar:</b> «{{ $r['text'] }}»</div>@elseif ($a->customizable)<div style="margin-top:2px;font-size:8pt"><b>Pintar:</b> texto sin indicar</div>@endif</td>
             <td class="num"><b>{{ $r['quantity'] }}</b></td>
             @foreach ($checks as $ch)<td class="c"><span class="box"></span></td>@endforeach

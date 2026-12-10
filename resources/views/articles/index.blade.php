@@ -20,7 +20,7 @@
             <tr>
                 <td>@if ($a->photoUrl())<img class="thumb" src="{{ $a->photoUrl() }}" alt="">@else<div class="thumb"></div>@endif</td>
                 <td class="mono hide-sm">{{ $a->reference }}</td>
-                <td class="grow"><a href="{{ route('articles.show', $a) }}">{{ $a->name }}</a>@if ($a->exclusive) <span class="badge grey">Exclusivo</span>@endif @unless ($a->active) <span class="badge grey">Inactivo</span>@endunless</td>
+                <td class="grow"><a href="{{ route('articles.show', $a) }}">{{ $a->name }}</a>@if ($a->sold) <span class="badge grey">Venta</span>@endif @if ($a->exclusive) <span class="badge grey">Exclusivo</span>@endif @unless ($a->active) <span class="badge grey">Inactivo</span>@endunless</td>
                 <td class="muted hide-sm">{{ $a->category->name }}</td>
                 <td class="mono hide-sm">{{ $a->location }}</td>
                 <td class="num">{{ number_format($a->rental_price, 2, ',', '.') }} €</td>

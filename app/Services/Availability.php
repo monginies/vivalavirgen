@@ -86,7 +86,7 @@ class Availability
     {
         return Unit::query()
             ->whereIn('article_id', $articleIds)
-            ->whereNotIn('status', [UnitStatus::Retired, UnitStatus::Maintenance])
+            ->whereNotIn('status', UnitStatus::unusable())
             ->selectRaw('article_id, count(*) as total')
             ->groupBy('article_id')
             ->pluck('total', 'article_id')
@@ -135,7 +135,43 @@ class Availability
             }
         }
 
-        return collect($articleIds)->mapWithKeys(fn ($id) => [$id => isset($perDay[$id]) ? max($perDay[$id]) : 0]);
+        $sold = self::soldPending(Article::whereIn('id', $articleIds)->where('sold', true)->pluck('id')->map(fn ($v) => (int) $v)->all(), $exceptOrderId);
+
+        return collect($articleIds)->mapWithKeys(fn ($id) => [$id => $sold[$id] ?? (isset($perDay[$id]) ? max($perDay[$id]) : 0)]);
+    }
+
+    /**
+     * Artículos de venta (no vuelven): lo comprometido no depende de las fechas.
+     * Cada pedido que bloquea y aún no ha salido entero se lleva su cantidad para
+     * siempre; lo que ya salió está «Vendida» y ya no cuenta como stock.
+     *
+     * @return array<int,int> article_id => unidades comprometidas
+     */
+    private static function soldPending(array $soldIds, ?int $exceptOrderId): array
+    {
+        if (! $soldIds) {
+            return [];
+        }
+        $wanted = array_flip($soldIds);
+        $orders = Order::query()->blocking()
+            ->whereNotIn('status', OrderStatus::outOfWarehouse())
+            ->when($exceptOrderId, fn ($q) => $q->whereKeyNot($exceptOrderId))
+            ->with('lines')->get();
+        $components = self::components($orders->flatMap->lines->pluck('article_id')->all());
+        $out = DB::table('order_units')->join('units', 'units.id', '=', 'order_units.unit_id')
+            ->whereIn('order_units.order_id', $orders->modelKeys() ?: [0])->whereIn('units.article_id', $soldIds)
+            ->selectRaw('order_units.order_id, units.article_id, count(*) as n')->groupBy('order_units.order_id', 'units.article_id')->get()
+            ->groupBy('order_id');
+
+        $pending = array_fill_keys($soldIds, 0);
+        foreach ($orders as $order) {
+            $taken = $out->get($order->id, collect())->pluck('n', 'article_id');
+            foreach (array_intersect_key(self::expand($order->lines, $components), $wanted) as $id => $qty) {
+                $pending[$id] += max(0, $qty - (int) ($taken[$id] ?? 0));
+            }
+        }
+
+        return $pending;
     }
 
     /** @return Collection<int,array{capacity:int,reserved:int,available:int}> */

@@ -61,6 +61,7 @@
             </div>
         @endif
         <div class="pt-info-price">@include('portal._price', ['article' => $article])</div>
+        @if ($article->sold)<p class="pt-spec"><span>Venta</span>Este artículo es de venta: se queda contigo y no se devuelve.</p>@endif
         @if ($blocked)
             <p class="pt-spec"><span>Disponibles</span>No disponible</p>
         @elseif ($availability !== null)

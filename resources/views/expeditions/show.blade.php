@@ -53,6 +53,7 @@
                     <span class="mono muted" style="font-size:12px">{{ $r['article']->reference }}</span> {{ $r['article']->name }}
                     @if ($r['article']->dimensions)<br><span class="muted" style="font-size:13px">{{ $r['article']->dimensions }}</span>@endif
                     @if ($r['from'])<br><span class="muted" style="font-size:13px">Pieza de: {{ $r['from'] }}</span>@endif
+                    @if ($r['article']->sold)<br><span class="badge grey">Venta · no vuelve</span>@endif
                     @if ($r['text'])<div style="margin-top:4px;padding:4px 8px;border-left:3px solid var(--sage-deep);background:var(--sage-soft);white-space:pre-line"><b>Pintar:</b> «{{ $r['text'] }}»</div>@elseif ($r['article']->customizable)<div class="hint"><b>Pintar:</b> texto sin indicar</div>@endif</td>
                 <td class="num"><b>{{ $r['quantity'] }}</b></td>
             </tr>

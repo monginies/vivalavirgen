@@ -155,7 +155,7 @@ class OrderController extends Controller
                 $changes['expiry_alerted_at'] = null;
             }
             if ($target === OrderStatus::Cancelled) { // las unidades ya escaneadas para salir vuelven a estar disponibles
-                foreach ($order->units()->whereNull('return_status')->with('unit')->get() as $row) {
+                foreach ($order->units()->where(fn ($q) => $q->whereNull('return_status')->orWhere('return_status', 'sold'))->with('unit')->get() as $row) {
                     $row->unit->update(['status' => UnitStatus::Available]);
                     $row->delete();
                 }

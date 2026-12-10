@@ -7,6 +7,7 @@
     <div><h1>{{ $article->name }}</h1><div class="sub"><span class="mono">{{ $article->reference }}</span> · {{ $article->category->name }}
         @if ($article->is_bundle) · <span class="badge grey">Combinado</span>@endif
         @if ($article->shared_qr) · <span class="badge grey" title="Una sola etiqueta para todas las unidades; salida y entrada por cantidad">Un solo QR</span>@endif
+        @if ($article->sold) · <span class="badge grey" title="Al salir pasa a «Vendida» y no vuelve">Venta</span>@endif
         @if ($article->exclusive) · <span class="badge grey">Exclusivo</span>@endif
         @unless ($article->active) · <span class="badge grey">Inactivo</span>@endunless</div></div>
     <div class="actions">

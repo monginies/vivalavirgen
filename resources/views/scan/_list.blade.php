@@ -14,7 +14,8 @@
                 <td><span class="mono muted" style="font-size:12px">{{ $e['article']->reference }}</span><br>{{ $e['article']->name }}</td>
                 <td class="num">{{ $goal }}</td>
                 <td class="num">
-                    @if ($out && ! $e['needed'])<span class="badge amber">{{ $done }} · no está en el pedido</span>
+                    @if (! $out && $e['article']->sold)<span class="badge grey">Venta · no vuelve</span>
+                    @elseif ($out && ! $e['needed'])<span class="badge amber">{{ $done }} · no está en el pedido</span>
                     @elseif ($done > $goal)<span class="badge amber">{{ $done }} · sobra {{ $done - $goal }}</span>
                     @elseif ($done === $goal)<span class="badge green">{{ $done }} ✓</span>
                     @else<span class="badge red">{{ $done }} · faltan {{ $goal - $done }}</span>@endif
@@ -39,10 +40,12 @@
             @php($a = $rows->first()->unit->article)
             @php($c = ['out' => $rows->filter->isOut()->count(), 'ok' => $rows->where('return_status', 'ok')->count(), 'damaged' => $rows->where('return_status', 'damaged')->count(), 'lost' => $rows->where('return_status', 'lost')->count()])
             <tr>
-                <td><span class="mono">{{ $a->reference }}</span> <span class="badge grey">un solo QR</span><br><span class="muted" style="font-size:13px">{{ $a->name }}</span></td>
+                <td><span class="mono">{{ $a->reference }}</span> <span class="badge grey">un solo QR</span>@if ($a->sold) <span class="badge grey">venta</span>@endif<br><span class="muted" style="font-size:13px">{{ $a->name }}</span></td>
                 <td style="text-align:right">
                     @if ($out)
                         <b>{{ $rows->count() }}</b> salen
+                    @elseif ($a->sold)
+                        <span style="font-size:13px">{{ $rows->where('return_status', 'sold')->count() }} vendidas · {{ $rows->where('return_status', 'unused')->count() }} vuelven sin usar</span>
                     @else
                         <span style="font-size:13px">{{ $c['ok'] }} bien · {{ $c['damaged'] }} rotas · {{ $c['lost'] }} perdidas @if ($c['out'])· <b>{{ $c['out'] }} sin contar</b>@endif</span>
                     @endif
@@ -55,11 +58,18 @@
                 <td><span class="mono">{{ $u->unit->code }}</span><br><span class="muted" style="font-size:13px">{{ $u->unit->article->name }}</span></td>
                 <td style="text-align:right">
                     @if ($out)
-                        @if ($u->isOut())
-                            <button type="button" class="btn sec sm" data-unit="{{ $u->unit_id }}">Quitar</button>
+                        @if ($u->isRemovable())
+                            @if ($u->isSold())<span class="badge grey">venta</span> @endif<button type="button" class="btn sec sm" data-unit="{{ $u->unit_id }}">Quitar</button>
                         @else
                             <span class="badge {{ $u->return_status === 'ok' ? 'green' : 'amber' }}">{{ \App\Models\OrderUnit::RETURN_LABELS[$u->return_status] }}</span>
                         @endif
+                    @elseif ($u->unit->article->sold)
+                        {{-- Venta: no vuelve, salvo lo que no se haya usado --}}
+                        <div class="actions" style="justify-content:flex-end;gap:6px">
+                            @foreach (['sold' => 'Vendida', 'unused' => 'Vuelve sin usar'] as $st => $txt)
+                                <button type="button" @class(['btn sm', 'sec' => $u->return_status !== $st]) data-unit="{{ $u->unit_id }}" data-status="{{ $st }}">{{ $txt }}</button>
+                            @endforeach
+                        </div>
                     @else
                         <div class="actions" style="justify-content:flex-end;gap:6px">
                             @foreach (['ok' => 'Devuelta', 'damaged' => 'Rota', 'lost' => 'Perdida'] as $st => $txt)

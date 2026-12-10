@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Una unidad física que ha salido con un pedido. */
 class OrderUnit extends Model
 {
-    public const RETURN_LABELS = ['ok' => 'Devuelta', 'damaged' => 'Rota / para reparar', 'lost' => 'Perdida'];
+    public const RETURN_LABELS = ['ok' => 'Devuelta', 'damaged' => 'Rota / para reparar', 'lost' => 'Perdida', 'sold' => 'Vendida', 'unused' => 'Vuelve sin usar'];
 
     public $timestamps = false;
 
@@ -30,6 +30,18 @@ class OrderUnit extends Model
     }
 
     /** Sigue fuera: ni ha vuelto ni se ha dado por perdida. */
+    /** Artículo de venta que salió y no vuelve. */
+    public function isSold(): bool
+    {
+        return $this->return_status === 'sold';
+    }
+
+    /** Aún se puede quitar de la salida: sigue fuera o es una venta sin cerrar. */
+    public function isRemovable(): bool
+    {
+        return $this->isOut() || $this->isSold();
+    }
+
     public function isOut(): bool
     {
         return $this->return_status === null;

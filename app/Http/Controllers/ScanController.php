@@ -76,7 +76,7 @@ class ScanController extends Controller
         if ($mode === 'salida') {
             $n = (int) $request->validate(['quantity' => ['required', 'integer', 'min:0', 'max:10000']])['quantity'];
             [$level, $message] = DB::transaction(function () use ($order, $article, $n, $label) {
-                $rows = $this->articleRows($order, $article)->filter->isOut()->sortByDesc('id')->values();
+                $rows = $this->articleRows($order, $article)->filter->isRemovable()->sortByDesc('id')->values();
                 $current = $rows->count();
                 if ($n > $current) {
                     $units = Unit::where('article_id', $article->id)->where('status', UnitStatus::Available)
@@ -85,8 +85,7 @@ class ScanController extends Controller
                         return ['error', "{$label}: solo hay ".($current + $units->count()).' disponibles para salir.'];
                     }
                     foreach ($units as $unit) {
-                        OrderUnit::create(['order_id' => $order->id, 'unit_id' => $unit->id, 'out_at' => now(), 'out_by' => auth()->id()]);
-                        $unit->update(['status' => UnitStatus::Rented]);
+                        $this->takeOut($order, $unit);
                     }
                 } else {
                     foreach ($rows->take($current - $n) as $row) {
@@ -101,6 +100,25 @@ class ScanController extends Controller
 
                 return $n === $needed ? ['ok', "{$label}: salen {$n} ✓"]
                     : ['warn', "{$label}: salen {$n} y el pedido lleva {$needed}."];
+            });
+
+            return $this->respond($order, $mode, $level, $message);
+        }
+
+        if ($article->sold) {
+            // Venta: solo se indica cuántas vuelven sin usar; las demás quedan vendidas
+            $unused = (int) $request->validate(['unused' => ['required', 'integer', 'min:0', 'max:10000']])['unused'];
+            [$level, $message] = DB::transaction(function () use ($order, $article, $unused, $label) {
+                $rows = $this->articleRows($order, $article)->sortBy('id')->values();
+                if ($unused > $rows->count()) {
+                    return ['error', "{$label}: salieron {$rows->count()}; no pueden volver más."];
+                }
+                foreach ($rows as $i => $row) {
+                    $this->setReturn($row, $row->unit, $i < $unused ? 'unused' : 'sold');
+                }
+                $sold = $rows->count() - $unused;
+
+                return ['ok', "{$label}: {$sold} ".($sold === 1 ? 'vendida' : 'vendidas').", {$unused} ".($unused === 1 ? 'vuelve' : 'vuelven').' sin usar ✓'];
             });
 
             return $this->respond($order, $mode, $level, $message);
@@ -143,7 +161,7 @@ class ScanController extends Controller
         $label = "{$unit->code} {$unit->article->name}";
 
         if ($mode === 'salida') {
-            abort_unless($row->isOut(), 422);
+            abort_unless($row->isRemovable(), 422);
             DB::transaction(function () use ($row, $unit) {
                 $row->delete();
                 $unit->update(['status' => UnitStatus::Available]);
@@ -152,7 +170,7 @@ class ScanController extends Controller
             return $this->respond($order, $mode, 'ok', "{$label}: quitada de la salida.");
         }
 
-        $status = $request->validate(['status' => ['required', 'in:ok,damaged,lost,pending']])['status'];
+        $status = $request->validate(['status' => ['required', 'in:ok,damaged,lost,pending,sold,unused']])['status'];
         DB::transaction(function () use ($row, $unit, $status) {
             $this->setReturn($row, $unit, $status === 'pending' ? null : $status);
         });
@@ -196,12 +214,11 @@ class ScanController extends Controller
 
             return ['error', "{$label} figura fuera con otro pedido".($other ? " ({$other->number})" : '').'. Dale entrada antes.'];
         }
-        if (in_array($unit->status, [UnitStatus::Maintenance, UnitStatus::Retired], true)) {
+        if (in_array($unit->status, UnitStatus::unusable(), true)) {
             return ['error', "{$label} está «{$unit->status->label()}» y no se puede sacar."];
         }
 
-        OrderUnit::create(['order_id' => $order->id, 'unit_id' => $unit->id, 'out_at' => now(), 'out_by' => auth()->id()]);
-        $unit->update(['status' => UnitStatus::Rented]);
+        $this->takeOut($order, $unit);
 
         $expected = Availability::expand($order->lines()->get());
         $needed = $expected[$unit->article_id] ?? 0;
@@ -221,6 +238,11 @@ class ScanController extends Controller
         if (! $existing) {
             return ['error', "{$label} no salió con este pedido."];
         }
+        if ($existing->isSold()) {
+            $this->setReturn($existing, $unit, 'unused');
+
+            return ['ok', "{$label} ✓ vuelve sin usar"];
+        }
         if (! $existing->isOut()) {
             return ['warn', "{$label} ya tenía entrada (".mb_strtolower(OrderUnit::RETURN_LABELS[$existing->return_status]).').'];
         }
@@ -229,19 +251,29 @@ class ScanController extends Controller
         return ['ok', "{$label} ✓ devuelta"];
     }
 
+    /** Saca una unidad con el pedido: alquilada, o vendida si es un artículo de venta. */
+    private function takeOut(Order $order, Unit $unit): void
+    {
+        $sold = (bool) $unit->article->sold;
+        OrderUnit::create(['order_id' => $order->id, 'unit_id' => $unit->id, 'out_at' => now(), 'out_by' => auth()->id(), 'return_status' => $sold ? 'sold' : null]);
+        $unit->update(['status' => $sold ? UnitStatus::Sold : UnitStatus::Rented]);
+    }
+
     /**
      * Estado de vuelta de una unidad y su efecto en el stock. null = sigue fuera.
      * Con un solo QR (velas, cristalería) lo roto no se repara: pasa a «De baja».
      */
     private function setReturn(OrderUnit $row, Unit $unit, ?string $status, bool $retireDamaged = false): void
     {
+        $back = $status && $status !== 'sold';
         $row->update([
             'return_status' => $status,
-            'in_at' => $status ? now() : null,
-            'in_by' => $status ? auth()->id() : null,
+            'in_at' => $back ? now() : null,
+            'in_by' => $back ? auth()->id() : null,
         ]);
         $unit->update(['status' => match ($status) {
-            'ok' => UnitStatus::Available,
+            'ok', 'unused' => UnitStatus::Available,
+            'sold' => UnitStatus::Sold,
             'damaged' => $retireDamaged ? UnitStatus::Retired : UnitStatus::Maintenance,
             'lost' => UnitStatus::Retired,
             null => UnitStatus::Rented,
@@ -286,7 +318,9 @@ class ScanController extends Controller
             'mode' => $mode,
             'needed' => Availability::expand($order->lines()->get())[$article->id] ?? 0,
             'out' => $rows->count(),
-            'outNow' => $rows->filter->isOut()->count(),
+            'outNow' => $rows->filter->isRemovable()->count(),
+            'sold' => (bool) $article->sold,
+            'unused' => $rows->where('return_status', 'unused')->count(),
             'available' => Unit::where('article_id', $article->id)->where('status', UnitStatus::Available)->count(),
             'ok' => $rows->where('return_status', 'ok')->count(),
             'damaged' => $rows->where('return_status', 'damaged')->count(),

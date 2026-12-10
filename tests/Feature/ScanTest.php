@@ -10,6 +10,7 @@ use App\Models\Client;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\Availability;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -170,5 +171,51 @@ class ScanTest extends TestCase
         $this->actingAs($this->user)->post(route('articles.store'), ['category_id' => $candle->category_id, 'name' => 'Pack', 'rental_price' => 1,
             'replacement_price' => 0, 'active' => 1, 'shared_qr' => 1, 'is_bundle' => 1, 'components' => [['article_id' => $glass->id, 'quantity' => 2]]]);
         $this->assertFalse(Article::where('name', 'Pack')->first()->shared_qr);
+    }
+
+    public function test_sold_articles_leave_for_good(): void
+    {
+        $cat = $this->chair->category_id;
+        $candle = Article::create(['category_id' => $cat, 'reference' => 'SAL-0098', 'name' => 'Vela', 'rental_price' => 1, 'replacement_price' => 1,
+            'active' => true, 'sold' => true, 'shared_qr' => true]);
+        $candle->addUnits(50);
+
+        // Lo comprometido no depende de las fechas: otro fin de semana también descuenta
+        $first = $this->paidOrder([[$candle->id, 30]]);
+        $this->assertSame(20, Availability::forArticles([$candle->id], '2027-03-05', '2027-03-07')[$candle->id]['available']);
+
+        // Salida: pasan a «Vendida» y dejan de contar en el stock
+        $bulk = fn ($o, $mode, $data) => $this->actingAs($this->user)->postJson(route('scan.bulk', [$o, $mode, $candle]), $data);
+        $bulk($first, 'salida', ['quantity' => 30])->assertJson(['level' => 'ok']);
+        $this->assertSame(30, $candle->units()->where('status', UnitStatus::Sold)->count());
+        $this->assertSame(20, Availability::forArticles([$candle->id], '2027-03-05', '2027-03-07')[$candle->id]['available']);
+        $this->actingAs($this->user)->post(route('scan.finish', [$first, 'salida']));
+
+        // Entrada: solo se indica lo que vuelve sin usar
+        $this->scan('entrada', $candle->qrUrl(), $first)->assertJson(['level' => 'ask', 'ask' => ['sold' => true, 'out' => 30]]);
+        $bulk($first, 'entrada', ['unused' => 4])->assertJsonPath('message', 'SAL-0098 Vela: 26 vendidas, 4 vuelven sin usar ✓');
+        $this->assertSame([26, 24], [$candle->units()->where('status', UnitStatus::Sold)->count(), $candle->units()->where('status', UnitStatus::Available)->count()]);
+        $this->actingAs($this->user)->post(route('scan.finish', [$first, 'entrada']))->assertSessionHas('status'); // no quedan «sin volver»
+        $this->assertSame(24, Availability::forArticles([$candle->id], '2027-03-05', '2027-03-07')[$candle->id]['available']);
+
+        // Con QR por unidad también; y al cancelar el pedido vuelven al stock
+        $loose = Article::create(['category_id' => $cat, 'reference' => 'SAL-0097', 'name' => 'Caligrafía', 'rental_price' => 1, 'replacement_price' => 1, 'active' => true, 'sold' => true]);
+        $loose->addUnits(2);
+        $u = $loose->units()->first();
+        $second = $this->paidOrder([[$loose->id, 1]]);
+        $this->scan('salida', $u->code, $second)->assertJson(['level' => 'ok']);
+        $this->assertSame(UnitStatus::Sold, $u->fresh()->status);
+        $this->actingAs($this->user)->get(route('scan.show', [$second, 'salida']))->assertOk()->assertSee('venta');
+        $this->actingAs($this->user)->post(route('orders.transition', $second), ['status' => 'cancelled']);
+        $this->assertSame(UnitStatus::Available, $u->fresh()->status);
+
+        $third = $this->paidOrder([[$loose->id, 1]]);
+        $this->scan('salida', $u->code, $third);
+        $third->update(['status' => OrderStatus::Delivered]);
+        $this->scan('entrada', $u->code, $third)->assertJson(['level' => 'ok'])->assertJsonPath('message', $u->code.' Caligrafía ✓ vuelve sin usar');
+        $this->assertSame(UnitStatus::Available, $u->fresh()->status);
+
+        // Se ve como venta en la ficha y en la proforma
+        $this->actingAs($this->user)->get(route('articles.show', $candle))->assertSee('Venta');
     }
 }

@@ -214,6 +214,7 @@ class ArticleController extends Controller
         $data['active'] = $request->boolean('active');
         $data['is_bundle'] = $request->boolean('is_bundle');
         $data['shared_qr'] = ! $data['is_bundle'] && $request->boolean('shared_qr');
+        $data['sold'] = ! $data['is_bundle'] && $request->boolean('sold');
         $data['customizable'] = $request->boolean('customizable');
         if (! $data['customizable']) {
             $data['custom_prompt'] = null;

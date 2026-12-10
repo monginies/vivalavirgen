@@ -52,6 +52,10 @@
         </div>
         <script>document.getElementById('f-customizable').addEventListener('change', e => document.getElementById('custom-prompt').hidden = !e.target.checked);</script>
     </div>
+    <div class="field" id="sold-field">
+        <label class="check"><input type="hidden" name="sold" value="0"><input type="checkbox" name="sold" value="1" @checked(old('sold', $article->sold))> Se vende (no vuelve)</label>
+        <div class="hint">Para velas, caligrafía… Lo que sale con un pedido pasa a «Vendida» y deja de contar en el stock. Un pedido pendiente lo compromete para siempre, no solo en sus fechas. En la entrada solo se indica si vuelve alguna sin usar.</div>
+    </div>
     <div class="field" id="shared-qr-field">
         <label class="check"><input type="hidden" name="shared_qr" value="0"><input type="checkbox" name="shared_qr" value="1" @checked(old('shared_qr', $article->shared_qr))> Un solo QR para todas las unidades</label>
         <div class="hint">Para artículos pequeños con muchas unidades (velas, cristalería): una sola etiqueta para la caja o la balda en lugar de una por unidad.
@@ -118,7 +122,7 @@
     ex.addEventListener('change', () => exBox.hidden = !ex.checked);
     const box = document.getElementById('f-is_bundle'), parts = document.getElementById('bundle-parts');
     const units = document.getElementById('units-field'), shared = document.getElementById('shared-qr-field');
-    const sync = () => { parts.hidden = !box.checked; if (units) units.hidden = box.checked; shared.hidden = box.checked; };
+    const sync = () => { parts.hidden = !box.checked; if (units) units.hidden = box.checked; shared.hidden = box.checked; document.getElementById('sold-field').hidden = box.checked; };
     box.addEventListener('change', sync); sync();
     const tbody = document.querySelector('#parts tbody');
     let next = tbody.rows.length;
