@@ -107,6 +107,7 @@ class ExpeditionTest extends TestCase
         ])->assertRedirect();
         $this->assertSame('4-C', $sofa->fresh()->location);
         $this->actingAs($this->user)->get(route('articles.index', ['q' => '4-C']))->assertSee('Sofá esparto')->assertDontSee('Butaca esparto');
+        $this->actingAs($this->user)->get(route('articles.index'))->assertSee('title="Localizador">4-C</span>', false);
         $this->actingAs($this->user)->get(route('articles.show', $sofa))->assertSee('4-C');
     }
 
