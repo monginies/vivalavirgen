@@ -8,15 +8,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** Una unidad física que ha salido con un pedido. */
 class OrderUnit extends Model
 {
-    public const RETURN_LABELS = ['ok' => 'Devuelta', 'damaged' => 'Rota / para reparar', 'lost' => 'Perdida', 'sold' => 'Vendida', 'unused' => 'Vuelve sin usar'];
+    public const RETURN_LABELS = ['ok' => 'Devuelta', 'damaged' => 'Rota, se repara', 'broken' => 'Rota sin arreglo', 'lost' => 'Perdida', 'sold' => 'Vendida', 'unused' => 'Vuelve sin usar'];
 
     public $timestamps = false;
 
-    protected $fillable = ['order_id', 'unit_id', 'out_at', 'out_by', 'in_at', 'in_by', 'return_status'];
+    protected $fillable = ['order_id', 'unit_id', 'out_at', 'out_by', 'in_at', 'in_by', 'return_status', 'charge', 'repaired_at'];
 
     protected function casts(): array
     {
-        return ['out_at' => 'datetime', 'in_at' => 'datetime'];
+        return ['out_at' => 'datetime', 'in_at' => 'datetime', 'repaired_at' => 'datetime', 'charge' => 'decimal:2'];
     }
 
     public function order(): BelongsTo

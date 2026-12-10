@@ -28,8 +28,9 @@
                 ['Expediciones', 'truck', 'expeditions.index', ['expeditions.*', 'scan.*']],
                 ['Calendario', 'calendar', 'calendar', ['calendar']],
             ]],
-            ['Artículos', 'articles', null, ['articles.*', 'units.*', 'categories.*', 'availability'], [
+            ['Artículos', 'articles', null, ['articles.*', 'units.*', 'categories.*', 'availability', 'repairs.*'], [
                 ['Artículos', 'articles', 'articles.index', ['articles.*', 'units.*']],
+                ['Reparaciones', 'repair', 'repairs.index', ['repairs.*']],
                 ['Categorías', 'categories', 'categories.index', ['categories.*']],
                 ['Disponibilidad', 'availability', 'availability', ['availability']],
             ]],

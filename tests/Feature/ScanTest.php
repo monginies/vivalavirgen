@@ -152,15 +152,15 @@ class ScanTest extends TestCase
         $this->actingAs($this->user)->post(route('scan.finish', [$order, 'salida']));
         $this->assertSame(OrderStatus::Delivered, $order->fresh()->status);
 
-        // Entrada: bien, rotas y perdidas; rotas y perdidas a «De baja»
+        // Entrada: bien, a reparar, sin arreglo y perdidas
         $this->scan('entrada', $candle->qrUrl(), $order)->assertJson(['level' => 'ask', 'ask' => ['out' => 25]]);
         $bulk('entrada', ['ok' => 20, 'damaged' => 4, 'lost' => 3])->assertJson(['level' => 'error']); // 27 > 25
-        $bulk('entrada', ['ok' => 20, 'damaged' => 3, 'lost' => 1])->assertJson(['level' => 'warn'])
-            ->assertJsonPath('message', 'SAL-0099 Vela blanca: 20 bien, 3 rotas, 1 perdida, 1 sin contar.');
+        $bulk('entrada', ['ok' => 20, 'damaged' => 2, 'broken' => 1, 'lost' => 1])->assertJson(['level' => 'warn'])
+            ->assertJsonPath('message', 'SAL-0099 Vela blanca: 20 bien, 2 a reparar, 1 sin arreglo, 1 perdida, 1 sin contar.');
         $counts = $candle->units()->get()->countBy(fn ($u) => $u->status->value);
-        $this->assertSame([45, 4, 1], [$counts['available'], $counts['retired'], $counts['rented']]);
-        $this->assertSame(3, $order->units()->where('return_status', 'damaged')->count()); // queda registrado para cobrarlas
-        $bulk('entrada', ['ok' => 21, 'damaged' => 3, 'lost' => 1])->assertJson(['level' => 'ok']);
+        $this->assertSame([45, 2, 2, 1], [$counts['available'], $counts['maintenance'], $counts['retired'], $counts['rented']]);
+        $this->assertSame(2, $order->units()->where('return_status', 'damaged')->count()); // queda registrado para cobrarlas
+        $bulk('entrada', ['ok' => 21, 'damaged' => 2, 'broken' => 1, 'lost' => 1])->assertJson(['level' => 'ok']);
         $this->assertSame(0, $candle->units()->where('status', UnitStatus::Rented)->count());
 
         // Al crear un artículo también se puede marcar; un combinado nunca
@@ -227,5 +227,38 @@ class ScanTest extends TestCase
         $this->actingAs($this->user)->get(route('scan.show', [$this->order, 'salida']))->assertOk()
             ->assertSee('<span class="scan-loc" title="Localizador">B1-1</span>', false)
             ->assertSeeInOrder(['B1-1', 'Mesa', 'H3-2', 'Butaca']);
+    }
+
+    public function test_repairs_page_records_cost_and_outcome(): void
+    {
+        foreach (['salida', 'entrada'] as $mode) {
+            if ($mode === 'entrada') {
+                $this->order->update(['status' => OrderStatus::Delivered]);
+            }
+            foreach ($this->chair->units->take(2) as $u) {
+                $this->scan($mode, $u->code);
+            }
+        }
+        [$c1, $c2] = $this->chair->units->take(2)->all();
+        $this->actingAs($this->user)->postJson(route('scan.update', [$this->order, 'entrada', $c1]), ['status' => 'damaged'])->assertOk();
+        $this->actingAs($this->user)->postJson(route('scan.update', [$this->order, 'entrada', $c2]), ['status' => 'damaged'])->assertOk();
+        $this->assertSame(UnitStatus::Maintenance, $c1->fresh()->status);
+
+        // Aparecen en Reparaciones, con el pedido del que volvieron
+        $this->actingAs($this->user)->get(route('repairs.index'))->assertOk()->assertSee($c1->code)->assertSee($this->order->number);
+        $this->actingAs($this->user)->get(route('dashboard'))->assertSeeText('2 unidades en reparación');
+
+        // Se apunta el coste y se marca reparada → Disponible
+        $this->actingAs($this->user)->post(route('repairs.update', $c1), ['action' => 'repaired', 'charge' => '35.50'])->assertSessionHas('status');
+        $row = $this->order->units()->where('unit_id', $c1->id)->first();
+        $this->assertSame(UnitStatus::Available, $c1->fresh()->status);
+        $this->assertEquals(35.5, $row->charge);
+        $this->assertNotNull($row->repaired_at);
+
+        // Sin arreglo → De baja; se cobrará la reposición
+        $this->actingAs($this->user)->post(route('repairs.update', $c2), ['action' => 'scrap'])->assertSessionHas('status');
+        $this->assertSame(UnitStatus::Retired, $c2->fresh()->status);
+        $this->assertSame('broken', $this->order->units()->where('unit_id', $c2->id)->value('return_status'));
+        $this->actingAs($this->user)->get(route('repairs.index'))->assertSee('No hay nada en reparación');
     }
 }

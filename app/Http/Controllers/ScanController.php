@@ -128,25 +128,31 @@ class ScanController extends Controller
         $v = $request->validate([
             'ok' => ['required', 'integer', 'min:0', 'max:10000'],
             'damaged' => ['required', 'integer', 'min:0', 'max:10000'],
+            'broken' => ['nullable', 'integer', 'min:0', 'max:10000'],
             'lost' => ['required', 'integer', 'min:0', 'max:10000'],
         ]);
+        $v['broken'] ??= 0;
         [$level, $message] = DB::transaction(function () use ($order, $article, $v, $label) {
             $rows = $this->articleRows($order, $article)->sortBy('id')->values();
             $total = $rows->count();
-            if ($total < $v['ok'] + $v['damaged'] + $v['lost']) {
+            if ($total < $v['ok'] + $v['damaged'] + $v['broken'] + $v['lost']) {
                 return ['error', "{$label}: salieron {$total}; no pueden volver más."];
             }
+            $limits = ['ok' => $v['ok'], 'damaged' => $v['damaged'], 'broken' => $v['broken'], 'lost' => $v['lost']];
             foreach ($rows as $i => $row) {
-                $status = match (true) {
-                    $i < $v['ok'] => 'ok',
-                    $i < $v['ok'] + $v['damaged'] => 'damaged',
-                    $i < $v['ok'] + $v['damaged'] + $v['lost'] => 'lost',
-                    default => null,
-                };
-                $this->setReturn($row, $row->unit, $status, retireDamaged: true);
+                $status = null;
+                $acc = 0;
+                foreach ($limits as $st => $n) {
+                    $acc += $n;
+                    if ($i < $acc) {
+                        $status = $st;
+                        break;
+                    }
+                }
+                $this->setReturn($row, $row->unit, $status);
             }
-            $pending = $total - $v['ok'] - $v['damaged'] - $v['lost'];
-            $text = "{$label}: {$v['ok']} bien, {$v['damaged']} ".($v['damaged'] === 1 ? 'rota' : 'rotas').", {$v['lost']} ".($v['lost'] === 1 ? 'perdida' : 'perdidas');
+            $pending = $total - array_sum($limits);
+            $text = "{$label}: {$v['ok']} bien, {$v['damaged']} a reparar, {$v['broken']} sin arreglo, {$v['lost']} ".($v['lost'] === 1 ? 'perdida' : 'perdidas');
 
             return $pending ? ['warn', $text.", {$pending} sin contar."] : ['ok', $text.' ✓'];
         });
@@ -171,7 +177,7 @@ class ScanController extends Controller
             return $this->respond($order, $mode, 'ok', "{$label}: quitada de la salida.");
         }
 
-        $status = $request->validate(['status' => ['required', 'in:ok,damaged,lost,pending,sold,unused']])['status'];
+        $status = $request->validate(['status' => ['required', 'in:ok,damaged,broken,lost,pending,sold,unused']])['status'];
         DB::transaction(function () use ($row, $unit, $status) {
             $this->setReturn($row, $unit, $status === 'pending' ? null : $status);
         });
@@ -262,9 +268,9 @@ class ScanController extends Controller
 
     /**
      * Estado de vuelta de una unidad y su efecto en el stock. null = sigue fuera.
-     * Con un solo QR (velas, cristalería) lo roto no se repara: pasa a «De baja».
+     * Rota que se repara → «En reparación» (ver Reparaciones); sin arreglo o perdida → «De baja».
      */
-    private function setReturn(OrderUnit $row, Unit $unit, ?string $status, bool $retireDamaged = false): void
+    private function setReturn(OrderUnit $row, Unit $unit, ?string $status): void
     {
         $back = $status && $status !== 'sold';
         $row->update([
@@ -275,7 +281,8 @@ class ScanController extends Controller
         $unit->update(['status' => match ($status) {
             'ok', 'unused' => UnitStatus::Available,
             'sold' => UnitStatus::Sold,
-            'damaged' => $retireDamaged ? UnitStatus::Retired : UnitStatus::Maintenance,
+            'damaged' => UnitStatus::Maintenance,
+            'broken' => UnitStatus::Retired,
             'lost' => UnitStatus::Retired,
             null => UnitStatus::Rented,
         }]);
@@ -325,6 +332,7 @@ class ScanController extends Controller
             'available' => Unit::where('article_id', $article->id)->where('status', UnitStatus::Available)->count(),
             'ok' => $rows->where('return_status', 'ok')->count(),
             'damaged' => $rows->where('return_status', 'damaged')->count(),
+            'broken' => $rows->where('return_status', 'broken')->count(),
             'lost' => $rows->where('return_status', 'lost')->count(),
         ];
     }

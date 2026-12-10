@@ -39,7 +39,7 @@
         <tbody>
         @foreach ($sharedGroups as $rows)
             @php($a = $rows->first()->unit->article)
-            @php($c = ['out' => $rows->filter->isOut()->count(), 'ok' => $rows->where('return_status', 'ok')->count(), 'damaged' => $rows->where('return_status', 'damaged')->count(), 'lost' => $rows->where('return_status', 'lost')->count()])
+            @php($c = ['out' => $rows->filter->isOut()->count(), 'ok' => $rows->where('return_status', 'ok')->count(), 'damaged' => $rows->where('return_status', 'damaged')->count(), 'broken' => $rows->where('return_status', 'broken')->count(), 'lost' => $rows->where('return_status', 'lost')->count()])
             <tr>
                 <td>@include('scan._loc', ['a' => $a])<span class="mono">{{ $a->reference }}</span> <span class="badge grey">un solo QR</span>@if ($a->sold) <span class="badge grey">venta</span>@endif<br><span class="muted" style="font-size:13px">{{ $a->name }}</span></td>
                 <td style="text-align:right">
@@ -48,7 +48,7 @@
                     @elseif ($a->sold)
                         <span style="font-size:13px">{{ $rows->where('return_status', 'sold')->count() }} vendidas · {{ $rows->where('return_status', 'unused')->count() }} vuelven sin usar</span>
                     @else
-                        <span style="font-size:13px">{{ $c['ok'] }} bien · {{ $c['damaged'] }} rotas · {{ $c['lost'] }} perdidas @if ($c['out'])· <b>{{ $c['out'] }} sin contar</b>@endif</span>
+                        <span style="font-size:13px">{{ $c['ok'] }} bien · {{ $c['damaged'] }} a reparar · {{ $c['broken'] }} sin arreglo · {{ $c['lost'] }} perdidas @if ($c['out'])· <b>{{ $c['out'] }} sin contar</b>@endif</span>
                     @endif
                     <br><button type="button" class="btn sec sm" style="margin-top:4px" data-article="{{ $a->reference }}">{{ $out ? 'Cambiar' : 'Contar' }}</button>
                 </td>
@@ -74,7 +74,7 @@
                         </div>
                     @else
                         <div class="actions" style="justify-content:flex-end;gap:6px">
-                            @foreach (['ok' => 'Devuelta', 'damaged' => 'Rota', 'lost' => 'Perdida'] as $st => $txt)
+                            @foreach (['ok' => 'Devuelta', 'damaged' => 'Se repara', 'broken' => 'Sin arreglo', 'lost' => 'Perdida'] as $st => $txt)
                                 <button type="button" @class(['btn sm', 'sec' => $u->return_status !== $st, 'danger' => $st !== 'ok' && $u->return_status !== $st]) data-unit="{{ $u->unit_id }}" data-status="{{ $u->return_status === $st ? 'pending' : $st }}"
                                     title="{{ $u->return_status === $st ? 'Volver a pendiente' : '' }}">{{ $txt }}</button>
                             @endforeach

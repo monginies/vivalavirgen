@@ -133,13 +133,14 @@
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--line)">
             <span><b>Salida:</b> {{ $outUnits->count() }} unidades
                 @if ($outUnits->isNotEmpty()) · <b>Entrada:</b> {{ $back->where('return_status', 'ok')->count() }} devueltas
-                    @if ($n = $back->where('return_status', 'damaged')->count()), <span class="badge amber">{{ $n }} rotas</span>@endif
+                    @if ($n = $back->where('return_status', 'damaged')->count()), <span class="badge amber">{{ $n }} a reparar</span>@endif
+                    @if ($n = $back->where('return_status', 'broken')->count()), <span class="badge red">{{ $n }} sin arreglo</span>@endif
                     @if ($n = $back->where('return_status', 'lost')->count()), <span class="badge red">{{ $n }} perdidas</span>@endif
                     @if ($n = $outUnits->whereNull('return_status')->count()) · {{ $n }} fuera @endif
                 @endif
             </span>
         </div>
-        @if ($bad = $back->whereIn('return_status', ['damaged', 'lost']))
+        @if ($bad = $back->whereIn('return_status', ['damaged', 'broken', 'lost']))
             @if ($bad->isNotEmpty())
                 <p style="margin-top:0"><b>Incidencias a la vuelta:</b>
                     @foreach ($bad as $b){{ $b->unit->code }} {{ $b->unit->article->name }} ({{ mb_strtolower(\App\Models\OrderUnit::RETURN_LABELS[$b->return_status]) }})@unless ($loop->last), @endunless @endforeach.

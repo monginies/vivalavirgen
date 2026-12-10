@@ -38,7 +38,8 @@
             <div class="field" style="margin:0"><label for="q-quantity">Salen</label><input id="q-quantity" name="quantity" type="number" min="0" inputmode="numeric" required></div>
         @else
             <div class="field q-rent" style="margin:0"><label for="q-ok">Vuelven bien</label><input id="q-ok" name="ok" type="number" min="0" inputmode="numeric" required></div>
-            <div class="field q-rent" style="margin:0"><label for="q-damaged">Rotas</label><input id="q-damaged" name="damaged" type="number" min="0" inputmode="numeric" required></div>
+            <div class="field q-rent" style="margin:0"><label for="q-damaged">Rotas, se reparan</label><input id="q-damaged" name="damaged" type="number" min="0" inputmode="numeric" required></div>
+            <div class="field q-rent" style="margin:0"><label for="q-broken">Rotas sin arreglo</label><input id="q-broken" name="broken" type="number" min="0" inputmode="numeric" required></div>
             <div class="field q-rent" style="margin:0"><label for="q-lost">Perdidas</label><input id="q-lost" name="lost" type="number" min="0" inputmode="numeric" required></div>
             <div class="field q-sold" style="margin:0"><label for="q-unused">Vuelven sin usar</label><input id="q-unused" name="unused" type="number" min="0" inputmode="numeric" required></div>
         @endif
@@ -162,9 +163,9 @@ document.querySelectorAll('[data-help-toggle]').forEach(b => b.addEventListener(
                 document.getElementById('qty-hint').textContent = `Es una venta: salieron ${a.out} y no vuelven. Indica solo las que vuelven sin usar; esas vuelven al stock.`;
                 f.unused.value = a.unused;
             } else {
-                document.getElementById('qty-hint').textContent = `Salieron ${a.out}. Las rotas y perdidas pasan a «De baja» y se pueden cobrar.`;
-                const counted = a.ok + a.damaged + a.lost;
-                f.ok.value = counted ? a.ok : a.out; f.damaged.value = a.damaged; f.lost.value = a.lost;
+                document.getElementById('qty-hint').textContent = `Salieron ${a.out}. Las que se reparan van a «Reparaciones»; las rotas sin arreglo y las perdidas pasan a «De baja». Todo se cobra en la liquidación.`;
+                const counted = a.ok + a.damaged + a.broken + a.lost;
+                f.ok.value = counted ? a.ok : a.out; f.damaged.value = a.damaged; f.broken.value = a.broken; f.lost.value = a.lost;
             }
         }
         qtyBox.hidden = false;

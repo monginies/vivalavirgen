@@ -15,6 +15,7 @@ use App\Http\Controllers\Portal;
 use App\Http\Controllers\PostalCodeController;
 use App\Http\Controllers\PushController;
 use App\Http\Controllers\PwaController;
+use App\Http\Controllers\RepairController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\StatsController;
@@ -100,6 +101,8 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
         Route::resource('articles', ArticleController::class);
         Route::post('articles/{article}/units', [ArticleController::class, 'addUnits'])->name('articles.units.store');
         Route::post('articles/{article}/units/remove', [ArticleController::class, 'removeUnits'])->name('articles.units.remove');
+        Route::get('reparaciones', [RepairController::class, 'index'])->name('repairs.index');
+        Route::post('reparaciones/{unit}', [RepairController::class, 'update'])->name('repairs.update');
         Route::get('articles/{article}/labels', [ArticleController::class, 'labels'])->name('articles.labels');
         Route::get('articles/{article}/labels.pdf', [ArticleController::class, 'labelsPdf'])->name('articles.labels.pdf');
         Route::post('articles/{article}/photos', [ArticlePhotoController::class, 'store'])->name('article-photos.store');
