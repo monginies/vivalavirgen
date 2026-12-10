@@ -10,7 +10,7 @@
             @php($goal = $out ? $e['needed'] : $e['scanned'])
             @continue(! $out && ! $e['scanned'])
             <tr>
-                <td style="width:44px">@if ($p = $e['article']->photoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
+                <td style="width:44px">@if ($p = $e['article']->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
                 <td><span class="mono muted" style="font-size:12px">{{ $e['article']->reference }}</span><br>{{ $e['article']->name }}</td>
                 <td class="num">{{ $goal }}</td>
                 <td class="num">

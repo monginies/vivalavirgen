@@ -18,7 +18,7 @@ class ArticleController extends Controller
     public function index(Request $request)
     {
         $articles = Article::query()
-            ->with(['category', 'mainPhoto'])
+            ->with(['category', 'mainPhoto', 'officePhoto'])
             ->withCount([
                 'units',
                 'units as available_count' => fn ($q) => $q->where('status', UnitStatus::Available),

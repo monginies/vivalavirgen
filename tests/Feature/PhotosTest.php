@@ -80,6 +80,35 @@ class PhotosTest extends TestCase
         $this->assertSame(2, Article::where('name', 'Mesa')->first()->photos()->count());
     }
 
+    public function test_backoffice_has_its_own_featured_photo(): void
+    {
+        Storage::fake('public');
+        $a = $this->article();
+        $user = User::factory()->create();
+        $this->actingAs($user)->post(route('article-photos.store', $a), ['photos' => [UploadedFile::fake()->image('web.jpg'), UploadedFile::fake()->image('almacen.jpg')]]);
+        [$web, $office] = $a->photos()->get()->all();
+
+        // Sin elegir, el backoffice usa la de la web
+        $this->assertSame($web->id, $a->fresh()->backofficePhoto()->id);
+
+        // Con el maletín se elige otra solo para el backoffice
+        $this->actingAs($user)->postJson(route('article-photos.office', $office))->assertJson(['office' => true]);
+        $a->refresh();
+        $this->assertSame($office->id, $a->office_photo_id);
+        $this->assertSame($web->id, $a->mainPhoto->id); // la web no cambia
+        $this->actingAs($user)->get(route('articles.index'))->assertSee($office->thumbUrl())->assertDontSee($web->thumbUrl());
+        $this->actingAs($user)->get(route('articles.show', $a))->assertSee($office->url());
+        $this->actingAs($user)->get(route('articles.edit', $a))->assertSee('class="ph is-office" data-id="'.$office->id.'"', false);
+
+        // Pulsar otra vez la quita; borrarla también
+        $this->actingAs($user)->postJson(route('article-photos.office', $office))->assertJson(['office' => false]);
+        $this->assertNull($a->fresh()->office_photo_id);
+        $this->actingAs($user)->postJson(route('article-photos.office', $office));
+        $this->actingAs($user)->deleteJson(route('article-photos.destroy', $office))->assertNoContent();
+        $this->assertNull($a->fresh()->office_photo_id);
+        $this->assertSame($web->id, $a->fresh()->backofficePhoto()->id);
+    }
+
     public function test_units_can_be_removed_safely(): void
     {
         $a = $this->article();

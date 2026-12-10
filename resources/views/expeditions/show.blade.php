@@ -48,7 +48,7 @@
         <tbody>
         @foreach ($rows as $r)
             <tr>
-                <td style="width:44px">@if ($p = $r['article']->photoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
+                <td style="width:44px">@if ($p = $r['article']->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
                 <td><span class="badge grey mono" title="Localizador">{{ $r['article']->location ?: 'Sin localizador' }}</span>
                     <span class="mono muted" style="font-size:12px">{{ $r['article']->reference }}</span> {{ $r['article']->name }}
                     @if ($r['article']->dimensions)<br><span class="muted" style="font-size:13px">{{ $r['article']->dimensions }}</span>@endif

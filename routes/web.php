@@ -104,6 +104,7 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
         Route::post('articles/{article}/photos', [ArticlePhotoController::class, 'store'])->name('article-photos.store');
         Route::delete('article-photos/{photo}', [ArticlePhotoController::class, 'destroy'])->name('article-photos.destroy');
         Route::post('article-photos/{photo}/main', [ArticlePhotoController::class, 'main'])->name('article-photos.main');
+        Route::post('article-photos/{photo}/office', [ArticlePhotoController::class, 'office'])->name('article-photos.office');
 
         // URL corta que va impresa en cada etiqueta QR (vivalavirgen.net/app/q/…): no cambiar
         Route::get('q/{token}', [UnitController::class, 'resolve'])->name('qr.resolve');

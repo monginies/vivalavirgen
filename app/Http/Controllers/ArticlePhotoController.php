@@ -48,6 +48,18 @@ class ArticlePhotoController extends Controller
         return $request->expectsJson() ? response()->noContent() : back()->with('status', 'Foto eliminada.');
     }
 
+    /** La marca (o desmarca) como foto destacada del backoffice («Oficina»). */
+    public function office(Request $request, ArticlePhoto $photo)
+    {
+        $article = $photo->article;
+        $on = (int) $article->office_photo_id !== $photo->id;
+        $article->update(['office_photo_id' => $on ? $photo->id : null]);
+
+        return $request->expectsJson()
+            ? response()->json(['office' => $on])
+            : back()->with('status', $on ? 'Foto del backoffice cambiada.' : 'El backoffice vuelve a usar la foto principal.');
+    }
+
     /** La convierte en la foto principal (la que sale en listados). */
     public function main(Request $request, ArticlePhoto $photo)
     {
@@ -89,6 +101,7 @@ class ArticlePhotoController extends Controller
             'thumb' => $p->thumbUrl(),
             'delete' => route('article-photos.destroy', $p),
             'main' => route('article-photos.main', $p),
+            'office' => route('article-photos.office', $p),
         ];
     }
 }

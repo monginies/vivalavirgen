@@ -22,7 +22,7 @@ class Article extends Model
 
     protected $fillable = [
         'category_id', 'is_bundle', 'shared_qr', 'sold', 'customizable', 'custom_prompt', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
-        'rental_price', 'replacement_price', 'photo_path', 'notes', 'active',
+        'rental_price', 'replacement_price', 'photo_path', 'office_photo_id', 'notes', 'active',
     ];
 
     protected function casts(): array
@@ -218,5 +218,23 @@ class Article extends Model
     public function photoUrl(): ?string
     {
         return $this->mainPhoto?->thumbUrl();
+    }
+
+    /** Foto destacada del backoffice, si se ha marcado una («Oficina»). */
+    public function officePhoto(): BelongsTo
+    {
+        return $this->belongsTo(ArticlePhoto::class, 'office_photo_id');
+    }
+
+    /** Foto que se ve en el backoffice: la marcada como «Oficina» o, si no hay, la principal. */
+    public function backofficePhoto(): ?ArticlePhoto
+    {
+        return $this->officePhoto ?? $this->mainPhoto;
+    }
+
+    /** Miniatura para los listados del backoffice. */
+    public function backofficePhotoUrl(): ?string
+    {
+        return $this->backofficePhoto()?->thumbUrl();
     }
 }

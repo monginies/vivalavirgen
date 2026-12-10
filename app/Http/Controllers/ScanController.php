@@ -346,7 +346,7 @@ class ScanController extends Controller
         $expected = Availability::expand($order->lines);
         $scanned = $units->countBy(fn ($u) => $u->unit->article_id);
         $ids = array_unique(array_merge(array_keys($expected), $scanned->keys()->all()));
-        $articles = Article::withTrashed()->with('mainPhoto')->whereIn('id', $ids)->orderBy('reference')->get();
+        $articles = Article::withTrashed()->with('mainPhoto', 'officePhoto')->whereIn('id', $ids)->orderBy('reference')->get();
 
         return [
             'units' => $units,

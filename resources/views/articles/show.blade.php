@@ -17,7 +17,7 @@
 </div>
 <div class="grid g2">
     <div class="card">
-        @if ($main = $article->photos->first())<a href="{{ $main->url() }}" target="_blank"><img class="photo" src="{{ $main->url() }}" alt="" style="margin-bottom:14px;max-height:260px"></a>@endif
+        @if ($main = $article->backofficePhoto())<a href="{{ $main->url() }}" target="_blank"><img class="photo" src="{{ $main->url() }}" alt="" style="margin-bottom:14px;max-height:260px"></a>@endif
         <dl class="props">
             <dt>Precio alquiler</dt><dd>{{ number_format($article->rental_price, 2, ',', '.') }} € <span class="muted">sin IVA</span></dd>
             <dt>Reposición</dt><dd>{{ number_format($article->replacement_price, 2, ',', '.') }} € / ud.</dd>

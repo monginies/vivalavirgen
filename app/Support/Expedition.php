@@ -24,7 +24,7 @@ class Expedition
      */
     public static function rows(Order $order): array
     {
-        $order->loadMissing('lines.article.components.mainPhoto', 'lines.article.mainPhoto');
+        $order->loadMissing('lines.article.components.mainPhoto', 'lines.article.components.officePhoto', 'lines.article.mainPhoto', 'lines.article.officePhoto');
         $rows = [];
         foreach ($order->lines->sortBy('id') as $line) {
             $a = $line->article;
@@ -59,7 +59,7 @@ class Expedition
     /** Miniatura en escala de grises (la hoja se imprime en blanco y negro). */
     public static function thumb(Article $article): ?string
     {
-        $path = $article->mainPhoto?->thumb_path;
+        $path = $article->backofficePhoto()?->thumb_path;
 
         return $path && Storage::disk('public')->exists($path) ? self::gray(Storage::disk('public')->path($path)) : null;
     }
