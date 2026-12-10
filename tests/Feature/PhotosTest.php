@@ -147,12 +147,18 @@ class PhotosTest extends TestCase
         $this->actingAs($user)->delete(route('units.destroy', $u(1)))->assertSessionHas('error');
         $this->assertSame('1,4,5', $codes());
 
+        // También desde la ficha, de golpe
+        $this->actingAs($user)->post(route('articles.units.remove', $a), ['remove' => 1])->assertSessionHasErrors('remove');
+        $this->actingAs($user)->get(route('articles.show', $a))->assertSee('Quitar unidades')->assertSee('max="2"', false);
+
         // Sin ese pedido, cada unidad se puede borrar desde la ficha
         $o->update(['status' => OrderStatus::Cancelled]);
         $this->actingAs($user)->get(route('articles.show', $a))->assertOk()->assertSee('aria-label="Eliminar SIL-0001-001"', false)
             ->assertDontSee('aria-label="Eliminar SIL-0001-004"', false);
         $this->actingAs($user)->delete(route('units.destroy', $u(1)))->assertRedirect(route('articles.show', $a));
         $this->assertSame('4,5', $codes());
+        $this->actingAs($user)->post(route('articles.units.remove', $a), ['remove' => 1])->assertSessionHas('status', 'Se ha quitado 1 unidad.');
+        $this->assertSame('4', $codes());
     }
 
     public function test_units_can_be_added_from_the_edit_form(): void

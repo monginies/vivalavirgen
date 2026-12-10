@@ -162,6 +162,20 @@ class ArticleController extends Controller
         return back()->with('status', "Se han añadido {$data['count']} unidades.");
     }
 
+    /** Quita varias unidades de golpe (de baja, en reparación y disponibles; nunca alquiladas). */
+    public function removeUnits(Request $request, Article $article)
+    {
+        abort_if($article->is_bundle, 422);
+        $n = (int) $request->validate(['remove' => ['required', 'integer', 'min:1', 'max:5000']], [], ['remove' => 'unidades a quitar'])['remove'];
+        try {
+            $article->removeUnits($n);
+        } catch (\RuntimeException $e) {
+            return back()->withErrors(['remove' => $e->getMessage()])->withInput();
+        }
+
+        return back()->with('status', $n === 1 ? 'Se ha quitado 1 unidad.' : "Se han quitado {$n} unidades.");
+    }
+
     public function labels(Request $request, Article $article)
     {
         $units = $this->labelUnits($request, $article);

@@ -70,6 +70,17 @@
             <button class="btn">Añadir</button>
         </form>
         @error('count')<div class="err">{{ $message }}</div>@enderror
+        @php($removable = $article->units->count() - ($statusCounts[\App\Enums\UnitStatus::Rented->value] ?? 0))
+        @if ($removable > 0)
+            <form method="post" action="{{ route('articles.units.remove', $article) }}" class="actions" style="margin-top:12px;align-items:flex-end"
+                  onsubmit="return confirm('¿Quitar ' + this.remove.value + ' unidades? Se quitan primero las de baja, luego las de reparación y por último las disponibles.')">
+                @csrf
+                <div style="flex:1;min-width:100px"><label for="f-remove">Quitar unidades</label><input id="f-remove" type="number" name="remove" min="1" max="{{ $removable }}" value="{{ old('remove', 1) }}" required></div>
+                <button class="btn danger">Quitar</button>
+            </form>
+            <div class="hint">Primero las de baja, luego las de reparación y por último las disponibles. Nunca las alquiladas (se pueden quitar hasta {{ $removable }}).</div>
+        @endif
+        @error('remove')<div class="err">{{ $message }}</div>@enderror
     </div>
     @endif
 </div>
