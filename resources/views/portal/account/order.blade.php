@@ -5,7 +5,8 @@
 <p style="margin:0 0 14px"><a href="{{ route('portal.account') }}">← Mis pedidos</a></p>
 <div class="head"><div><h1>Pedido <span class="mono">{{ $order->number }}</span> <span class="badge {{ $order->status->color() }}" style="vertical-align:middle">{{ $order->status->label() }}</span></h1>
     <div class="sub">Solicitado el {{ $order->created_at->format('d/m/Y') }}</div></div>
-    @if ($order->proforma_sent_at)<a class="btn" href="{{ route('portal.orders.proforma', $order->number) }}">Descargar proforma (PDF)</a>@endif
+    <div class="actions">@if ($order->proforma_sent_at)<a class="btn" href="{{ route('portal.orders.proforma', $order->number) }}">Descargar proforma (PDF)</a>@endif
+        @if ($order->settlement_sent_at)<a class="btn sec" href="{{ route('portal.orders.settlement', $order->number) }}">Liquidación de la fianza (PDF)</a>@endif</div>
 </div>
 @if ($order->proforma_sent_at && auth('client')->user()->professionLabel())
     @php($ec = session("end_client.{$order->id}", []))

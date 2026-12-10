@@ -10,8 +10,12 @@ use App\Models\Client;
 use App\Models\Order;
 use App\Models\Setting;
 use App\Models\User;
+use App\Notifications\SettlementSent;
 use App\Services\Availability;
+use App\Support\Settlement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Notifications\AnonymousNotifiable;
+use Illuminate\Support\Facades\Notification;
 use Tests\TestCase;
 
 class ScanTest extends TestCase
@@ -260,5 +264,52 @@ class ScanTest extends TestCase
         $this->assertSame(UnitStatus::Retired, $c2->fresh()->status);
         $this->assertSame('broken', $this->order->units()->where('unit_id', $c2->id)->value('return_status'));
         $this->actingAs($this->user)->get(route('repairs.index'))->assertSee('No hay nada en reparación');
+    }
+
+    public function test_settlement_discounts_damages_from_deposit(): void
+    {
+        Notification::fake();
+        $this->client->update(['email' => 'cliente@example.com']);
+        $this->order->update(['deposit_amount' => 150, 'vat_rate' => 21]);
+        [$c1, $c2] = $this->chair->units->take(2)->all();
+        $t1 = $this->table->units->first();
+        foreach ([$c1, $c2, $t1] as $u) {
+            $this->scan('salida', $u->code);
+        }
+        $this->order->update(['status' => OrderStatus::Delivered]);
+        foreach ([$c1, $c2, $t1] as $u) {
+            $this->scan('entrada', $u->code);
+        }
+        $this->actingAs($this->user)->postJson(route('scan.update', [$this->order, 'entrada', $c1]), ['status' => 'damaged']);
+        $this->actingAs($this->user)->postJson(route('scan.update', [$this->order, 'entrada', $c2]), ['status' => 'lost']);
+        $this->order->update(['status' => OrderStatus::Returned]);
+
+        // El arreglo aún no tiene coste: no se puede enviar
+        $this->actingAs($this->user)->get(route('orders.show', $this->order))->assertOk()
+            ->assertSee('Liquidación de la fianza')->assertSee('1 sin valorar');
+        $this->actingAs($this->user)->post(route('orders.settlement.send', $this->order), ['email' => 'cliente@example.com'])->assertSessionHas('error');
+
+        // Arreglo 30 € + perdida a reposición 80 € = 110 + 21 % IVA = 133,10 → se devuelven 16,90 de 150
+        $this->actingAs($this->user)->post(route('orders.settlement.update', $this->order), ['charges' => ['u'.$c1->id => '30'], 'settlement_vat' => 1]);
+        $st = Settlement::for($this->order->fresh());
+        $this->assertSame([110.0, 23.1, 133.1, 16.9, 0.0, 0], [$st['subtotal'], $st['vat'], $st['total'], $st['refund'], $st['due'], $st['pending']]);
+
+        // Sin IVA: 110 → se devuelven 40
+        $this->actingAs($this->user)->post(route('orders.settlement.update', $this->order), ['charges' => ['u'.$c1->id => '30'], 'settlement_vat' => 0]);
+        $this->assertSame(40.0, Settlement::for($this->order->fresh())['refund']);
+        $this->actingAs($this->user)->get(route('orders.show', $this->order))->assertSee('A devolver al cliente')->assertSee('40,00 €');
+
+        // Si los daños superan la fianza, se cobra la diferencia
+        $this->actingAs($this->user)->post(route('orders.settlement.update', $this->order), ['charges' => ['u'.$c2->id => '200'], 'settlement_vat' => 0]);
+        $this->assertSame(80.0, Settlement::for($this->order->fresh())['due']); // 30 + 200 − 150
+
+        // PDF y envío
+        $res = $this->actingAs($this->user)->get(route('orders.settlement.pdf', $this->order))->assertOk();
+        $this->assertSame('application/pdf', $res->headers->get('content-type'));
+        $this->actingAs($this->user)->post(route('orders.settlement.send', $this->order), ['email' => 'cliente@example.com'])->assertSessionHas('status');
+        $this->assertNotNull($this->order->fresh()->settlement_sent_at);
+        Notification::assertSentTo(new AnonymousNotifiable, SettlementSent::class,
+            fn ($n, $c, $to) => $to->routes['mail'] === 'cliente@example.com' && count($n->toMail($to)->rawAttachments) === 1
+                && str_contains(implode(' ', $n->toMail($to)->introLines), 'Importe a pagar: 80,00 €'));
     }
 }

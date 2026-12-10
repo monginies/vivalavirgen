@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Notifications\EndClientProforma;
 use App\Support\Proforma;
+use App\Support\Settlement;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
 
@@ -33,6 +34,14 @@ class AccountController extends Controller
         $order = $request->user('client')->orders()->where('number', $number)->whereNotNull('proforma_sent_at')->firstOrFail();
 
         return Proforma::pdf($order)->download(Proforma::filename($order));
+    }
+
+    /** Liquidación de la fianza, una vez enviada. */
+    public function settlement(Request $request, string $number)
+    {
+        $order = $request->user('client')->orders()->where('number', $number)->whereNotNull('settlement_sent_at')->firstOrFail();
+
+        return Settlement::pdf($order)->download(Settlement::filename($order));
     }
 
     /** Proforma a precio de tarifa para el cliente final de un profesional: descargar o enviar por email. */

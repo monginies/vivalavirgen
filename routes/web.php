@@ -18,6 +18,7 @@ use App\Http\Controllers\PwaController;
 use App\Http\Controllers\RepairController;
 use App\Http\Controllers\ScanController;
 use App\Http\Controllers\SettingController;
+use App\Http\Controllers\SettlementController;
 use App\Http\Controllers\StatsController;
 use App\Http\Controllers\UnitController;
 use App\Http\Controllers\UserController;
@@ -72,6 +73,7 @@ Route::name('portal.')->middleware(TrackPageView::class)->group(function () {
         Route::get('mi-cuenta', [Portal\AccountController::class, 'index'])->name('account');
         Route::get('mi-cuenta/pedidos/{number}', [Portal\AccountController::class, 'order'])->name('orders.show');
         Route::get('mi-cuenta/pedidos/{number}/proforma', [Portal\AccountController::class, 'proforma'])->name('orders.proforma');
+        Route::get('mi-cuenta/pedidos/{number}/liquidacion', [Portal\AccountController::class, 'settlement'])->name('orders.settlement');
         Route::post('mi-cuenta/pedidos/{number}/proforma-cliente', [Portal\AccountController::class, 'endClientProforma'])->name('orders.end-client')->middleware('throttle:10,1');
         Route::post('pedido/solicitar', [Portal\CartController::class, 'checkout'])->name('checkout');
     });
@@ -136,6 +138,9 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
         Route::post('orders/{order}/escaneo/{mode}/{unit}', [ScanController::class, 'update'])->whereNumber('unit')->name('scan.update');
         Route::get('orders/{order}/proforma', [OrderController::class, 'proforma'])->name('orders.proforma');
         Route::post('orders/{order}/proforma', [OrderController::class, 'sendProforma'])->name('orders.proforma.send');
+        Route::post('orders/{order}/liquidacion', [SettlementController::class, 'update'])->name('orders.settlement.update');
+        Route::get('orders/{order}/liquidacion.pdf', [SettlementController::class, 'pdf'])->name('orders.settlement.pdf');
+        Route::post('orders/{order}/liquidacion/enviar', [SettlementController::class, 'send'])->name('orders.settlement.send');
         Route::get('calendar', CalendarController::class)->name('calendar');
         Route::get('availability', AvailabilityController::class)->name('availability');
 

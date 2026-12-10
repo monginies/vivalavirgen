@@ -16,7 +16,7 @@ class Order extends Model
         'event_wedding', 'event_catering', 'event_florist', 'referral', 'venue_id', 'start_date', 'end_date', 'delivery_time', 'pickup_time',
         'destination_address', 'destination_city', 'destination_postal_code', 'distance_km', 'trucks',
         'transport_manual', 'transport_amount', 'assembly_amount', 'discount_percent', 'deposit_amount', 'site_contact_name', 'site_contact_phone', 'logistics_notes',
-        'vat_rate', 'withholding_rate', 'expires_at', 'expiry_alerted_at', 'proforma_sent_at', 'proforma_sent_to', 'paid_at', 'paid_by', 'notes', 'created_by',
+        'vat_rate', 'withholding_rate', 'expires_at', 'expiry_alerted_at', 'proforma_sent_at', 'proforma_sent_to', 'settlement_vat', 'settlement_sent_at', 'settlement_sent_to', 'paid_at', 'paid_by', 'notes', 'created_by',
     ];
 
     protected function casts(): array
@@ -29,6 +29,8 @@ class Order extends Model
             'expires_at' => 'datetime',
             'expiry_alerted_at' => 'datetime',
             'proforma_sent_at' => 'datetime',
+            'settlement_sent_at' => 'datetime',
+            'settlement_vat' => 'boolean',
             'paid_at' => 'datetime',
             'distance_km' => 'integer',
             'transport_manual' => 'boolean',

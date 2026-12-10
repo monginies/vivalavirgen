@@ -143,7 +143,10 @@
         @if ($bad = $back->whereIn('return_status', ['damaged', 'broken', 'lost']))
             @if ($bad->isNotEmpty())
                 <p style="margin-top:0"><b>Incidencias a la vuelta:</b>
-                    @foreach ($bad as $b){{ $b->unit->code }} {{ $b->unit->article->name }} ({{ mb_strtolower(\App\Models\OrderUnit::RETURN_LABELS[$b->return_status]) }})@unless ($loop->last), @endunless @endforeach.
+                    @foreach ($bad as $b){{ $b->unit->code }} {{ $b->unit->article->name }} ({{ mb_strtolower(\App\Models\OrderUnit::RETURN_LABELS[$b->return_status]) }})@unless ($loop->last), @endunless
+@if (in_array($order->status, \App\Http\Controllers\SettlementController::STATUSES, true) && ($order->status !== \App\Enums\OrderStatus::Delivered || $order->units->whereIn('return_status', ['damaged', 'broken', 'lost'])->isNotEmpty()))
+    @include('orders._settlement')
+@endif @endforeach.
                     @if ($lostValue = $back->where('return_status', 'lost')->sum(fn ($b) => $b->unit->article->replacement_price))
                         Reposición de lo perdido: <b>{{ \App\Support\Money::eur($lostValue) }}</b>.
                     @endif
