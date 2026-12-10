@@ -9,6 +9,7 @@ use App\Models\Category;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\Expedition;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -99,6 +100,18 @@ class PhotosTest extends TestCase
         $this->actingAs($user)->get(route('articles.index'))->assertSee($office->thumbUrl())->assertDontSee($web->thumbUrl());
         $this->actingAs($user)->get(route('articles.show', $a))->assertSee($office->url());
         $this->actingAs($user)->get(route('articles.edit', $a))->assertSee('class="ph is-office" data-id="'.$office->id.'"', false);
+
+        // En los pedidos y la proforma sale la del backoffice; en la web, la de la web
+        $client = Client::create(['type' => 'individual', 'name' => 'Ana', 'email' => 'ana@example.com']);
+        $client->forceFill(['password' => 'secreta123', 'email_verified_at' => now(), 'approved_at' => now()])->save();
+        $o = Order::create(['number' => 'PED-2026-0060', 'client_id' => $client->id, 'status' => OrderStatus::ProformaSent,
+            'start_date' => today()->addDays(10), 'end_date' => today()->addDays(12), 'proforma_sent_at' => now()]);
+        $o->lines()->create(['article_id' => $a->id, 'quantity' => 1, 'unit_price' => 1]);
+        $this->actingAs($user)->get(route('orders.show', $o))->assertSee($office->thumbUrl())->assertDontSee($web->thumbUrl());
+        $this->actingAs($client, 'client')->get(route('portal.orders.show', $o->number))->assertSee($office->thumbUrl())->assertDontSee($web->thumbUrl());
+        $this->assertNotNull(Expedition::photo($a->fresh()));
+        $html = view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban'], null), 'terms' => null])->render();
+        $this->assertStringContainsString('<img src="data:image/png;base64,', $html);
 
         // Pulsar otra vez la quita; borrarla también
         $this->actingAs($user)->postJson(route('article-photos.office', $office))->assertJson(['office' => false]);

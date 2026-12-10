@@ -16,7 +16,7 @@ class Proforma
 
     public static function pdf(Order $order): \Barryvdh\DomPDF\PDF
     {
-        $order->loadMissing('client', 'lines.article', 'venue');
+        $order->loadMissing('client', 'lines.article.mainPhoto', 'lines.article.officePhoto', 'venue');
 
         return self::render($order);
     }
@@ -30,7 +30,7 @@ class Proforma
      */
     public static function forEndClient(Order $order, array $endClient): \Barryvdh\DomPDF\PDF
     {
-        $order->loadMissing('client', 'lines.article', 'venue');
+        $order->loadMissing('client', 'lines.article.mainPhoto', 'lines.article.officePhoto', 'venue');
 
         return self::render(self::atListPrice($order), $endClient);
     }

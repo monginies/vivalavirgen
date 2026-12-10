@@ -57,7 +57,7 @@
         <tbody>
         @foreach ($order->lines as $l)
             <tr>
-                <td style="width:56px">@if ($l->article->mainPhoto)<img class="thumb" src="{{ $l->article->mainPhoto->thumbUrl() }}" alt="">@endif</td>
+                <td style="width:56px">@if ($p = $l->article->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@endif</td>
                 <td>{{ $l->article->name }}@if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:13px">Incluye: {{ $inc }}</span>@endif
                     @include('partials.unit-texts', ['line' => $l, 'missing' => 'Escríbenos para concretarlos.'])</td>
                 <td class="num">{{ $l->quantity }}</td>

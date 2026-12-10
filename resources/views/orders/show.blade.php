@@ -198,11 +198,12 @@
 <div class="card table-wrap">
     <h2>Material</h2>
     <table>
-        <thead><tr><th>Artículo</th><th class="num">Cantidad</th><th class="num hide-sm">Precio ud.</th><th class="num">Importe</th><th class="num">Libres en esas fechas</th></tr></thead>
+        <thead><tr><th></th><th>Artículo</th><th class="num">Cantidad</th><th class="num hide-sm">Precio ud.</th><th class="num">Importe</th><th class="num">Libres en esas fechas</th></tr></thead>
         <tbody>
         @foreach ($order->lines as $l)
             @php($av = $availability[$l->article_id])
             <tr>
+                <td style="width:44px">@if ($p = $l->article->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
                 <td><span class="mono">{{ $l->article->reference }}</span> · <a href="{{ route('articles.show', $l->article) }}">{{ $l->article->name }}</a>
                     @if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:13px">Incluye: {{ $inc }}</span>@endif
                     @include('partials.unit-texts', ['line' => $l, 'missing' => 'Escríbelos en «Editar».'])</td>

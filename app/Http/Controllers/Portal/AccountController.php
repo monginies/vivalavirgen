@@ -23,7 +23,7 @@ class AccountController extends Controller
     public function order(Request $request, string $number)
     {
         $order = $request->user('client')->orders()->where('number', $number)
-            ->with('lines.article.mainPhoto', 'venue')->firstOrFail();
+            ->with('lines.article.mainPhoto', 'lines.article.officePhoto', 'venue')->firstOrFail();
 
         return view('portal.account.order', compact('order'));
     }

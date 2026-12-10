@@ -83,10 +83,11 @@
 </tr></table>
 
 <table class="lines">
-    <thead><tr><th style="width:70px">Ref.</th><th>Artículo</th><th class="num">Cant.</th><th class="num">Precio ud.</th><th class="num">Importe</th></tr></thead>
+    <thead><tr><th style="width:15mm"></th><th style="width:70px">Ref.</th><th>Artículo</th><th class="num">Cant.</th><th class="num">Precio ud.</th><th class="num">Importe</th></tr></thead>
     <tbody>
     @foreach ($order->lines as $l)
         <tr>
+            <td>@if ($img = \App\Support\Expedition::photo($l->article))<img src="{{ $img }}" alt="" style="width:13mm;height:13mm;object-fit:cover;border-radius:1mm">@endif</td>
             <td class="muted">{{ $l->article->reference }}</td>
             <td>{{ $l->article->name }}@if ($l->article->dimensions)<br><span class="muted" style="font-size:8pt">{{ $l->article->dimensions }}</span>@endif
                 @if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:8pt">Incluye: {{ $inc }}</span>@endif

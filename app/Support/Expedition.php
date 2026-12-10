@@ -60,13 +60,22 @@ class Expedition
     /** Miniatura en escala de grises (la hoja se imprime en blanco y negro). */
     public static function thumb(Article $article): ?string
     {
-        $path = $article->backofficePhoto()?->thumb_path;
-
-        return $path && Storage::disk('public')->exists($path) ? self::gray(Storage::disk('public')->path($path)) : null;
+        return self::photo($article, gray: true);
     }
 
-    /** Imagen reducida y en escala de grises, como data URI PNG; null si no se puede leer. */
-    public static function gray(string $file, int $max = 120): ?string
+    /**
+     * Miniatura de la foto del backoffice (la «Oficina», o la principal si no hay) como
+     * data URI para los PDF (hoja de expedición en grises, proforma en color).
+     */
+    public static function photo(Article $article, bool $gray = false, int $max = 120): ?string
+    {
+        $path = $article->backofficePhoto()?->thumb_path;
+
+        return $path && Storage::disk('public')->exists($path) ? self::gray(Storage::disk('public')->path($path), $max, $gray) : null;
+    }
+
+    /** Imagen reducida (en escala de grises si se pide), como data URI PNG; null si no se puede leer. */
+    public static function gray(string $file, int $max = 120, bool $grayscale = true): ?string
     {
         $data = @file_get_contents($file);
         $src = $data !== false ? @imagecreatefromstring($data) : false;
@@ -81,7 +90,9 @@ class Expedition
         imagesavealpha($dst, true);
         imagefill($dst, 0, 0, imagecolorallocatealpha($dst, 255, 255, 255, 127));
         imagecopyresampled($dst, $src, 0, 0, 0, 0, imagesx($dst), imagesy($dst), $w, $h);
-        imagefilter($dst, IMG_FILTER_GRAYSCALE);
+        if ($grayscale) {
+            imagefilter($dst, IMG_FILTER_GRAYSCALE);
+        }
         ob_start();
         imagepng($dst);
         $png = ob_get_clean();

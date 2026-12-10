@@ -97,7 +97,7 @@ class OrderController extends Controller
             Order::expireOverdue();
             $order->refresh();
         }
-        $order->load(['client', 'lines.article', 'creator', 'payer', 'venue', 'units.unit.article', 'extensions.user']);
+        $order->load(['client', 'lines.article.mainPhoto', 'lines.article.officePhoto', 'creator', 'payer', 'venue', 'units.unit.article', 'extensions.user']);
 
         $availability = Availability::forArticles(
             $order->lines->pluck('article_id')->all(), $order->start_date, $order->end_date, $order->id
