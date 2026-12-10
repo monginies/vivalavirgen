@@ -134,7 +134,8 @@ class ScanTest extends TestCase
         $this->actingAs($this->user)->get($candle->qrUrl())->assertRedirect(route('articles.show', $candle));
         // Ni la ficha ni las unidades muestran QR por unidad
         $this->actingAs($this->user)->get(route('articles.show', $candle))->assertOk()
-            ->assertSee('un solo QR para todas sus unidades', false)->assertDontSee(route('units.qr', $candle->units->first()));
+            ->assertSee('un solo QR para todas sus unidades', false)->assertDontSee(route('units.qr', $candle->units->first()))
+            ->assertSee('Ver las 50 unidades una a una');
         $this->actingAs($this->user)->get(route('units.show', $candle->units->first()))->assertOk()
             ->assertSee('no lleva etiqueta propia')->assertDontSee($candle->units->first()->qrUrl());
 

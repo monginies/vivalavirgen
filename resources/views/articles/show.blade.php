@@ -82,9 +82,12 @@
         <div style="display:flex;gap:14px;align-items:center;margin-bottom:12px">
             <div class="qr" style="width:96px;height:96px;flex:none">{!! $article->qrSvg() !!}</div>
             <div class="hint" style="margin:0">Este artículo usa <b>un solo QR para todas sus unidades</b>: las unidades no llevan etiqueta propia.
-                <br><a href="{{ route('articles.labels', $article) }}">Imprimir la etiqueta del artículo</a></div>
+                <br><a href="{{ route('articles.labels', $article) }}">Imprimir la etiqueta del artículo</a>
+                <br>El recuento por estado está en «Stock»; para añadir o quitar, usa «Editar».</div>
         </div>
     @endif
+    {{-- Con un solo QR las unidades no se distinguen: la lista va plegada --}}
+    @if ($article->shared_qr && $article->units->isNotEmpty())<details><summary style="cursor:pointer;margin-bottom:8px">Ver las {{ $article->units->count() }} unidades una a una</summary>@endif
     <table>
         <thead><tr><th>Código</th><th>Estado</th><th class="hide-sm">Alta</th><th class="hide-sm">Notas</th><th></th></tr></thead>
         <tbody>
@@ -104,6 +107,7 @@
         @endforelse
         </tbody>
     </table>
+    @if ($article->shared_qr && $article->units->isNotEmpty())</details>@endif
 </div>
 @endunless
 @endsection
