@@ -110,7 +110,14 @@
         @error('clients')<div class="err">{{ $message }}</div>@enderror
         @error('clients.*')<div class="err">{{ $message }}</div>@enderror
     </div>
-    <div class="field"><label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" @checked(old('active', $article->active))> Activo (disponible para alquilar)</label></div>
+    <div class="field"><label class="check"><input type="hidden" name="active" value="0"><input type="checkbox" name="active" value="1" @checked(old('active', $article->active))> Activo (disponible para alquilar)</label>
+        <div class="hint">
+            <b>Marcado:</b> sale en la web (catálogo, buscador y Google), los clientes lo pueden añadir a su pedido y se puede elegir en los pedidos del backoffice.<br>
+            <b>Desmarcado:</b> desaparece de la web y no se puede pedir suelto, ni desde la web ni desde el backoffice. Sigue en la app con sus unidades, fotos y QR,
+            y <b>sí puede formar parte de un combinado</b>: úsalo para lo que solo se alquila dentro de un conjunto o lo que retiras temporalmente.
+            Los pedidos que ya lo llevan no cambian.
+        </div>
+    </div>
     <div class="actions">
         <button class="btn">Guardar</button>
         <a class="btn sec" href="{{ $article->exists ? route('articles.show', $article) : route('articles.index') }}">Cancelar</a>
