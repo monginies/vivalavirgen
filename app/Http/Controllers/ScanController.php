@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\OrderUnit;
 use App\Models\Unit;
 use App\Services\Availability;
+use App\Support\Expedition;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -342,11 +343,13 @@ class ScanController extends Controller
     private function state(Order $order): array
     {
         $order->load('lines', 'client');
-        $units = $order->units()->with('unit.article')->get();
+        $units = $order->units()->with('unit.article.mainPhoto', 'unit.article.officePhoto')->get();
         $expected = Availability::expand($order->lines);
         $scanned = $units->countBy(fn ($u) => $u->unit->article_id);
         $ids = array_unique(array_merge(array_keys($expected), $scanned->keys()->all()));
-        $articles = Article::withTrashed()->with('mainPhoto', 'officePhoto')->whereIn('id', $ids)->orderBy('reference')->get();
+        // En el orden del almacén (localizador), para recorrerlo de una pasada
+        $articles = Article::withTrashed()->with('mainPhoto', 'officePhoto')->whereIn('id', $ids)->orderBy('reference')->get()
+            ->sort(fn (Article $x, Article $y) => Expedition::compareLocation($x->location, $y->location))->values();
 
         return [
             'units' => $units,

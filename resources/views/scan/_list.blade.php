@@ -1,4 +1,5 @@
 {{-- Lista que se refresca tras cada escaneo --}}
+<style>.scan-ph{width:64px;height:64px}.scan-loc{display:inline-block;background:#000;color:#fff;font-weight:700;font-family:ui-monospace,Menlo,monospace;padding:1px 7px;border-radius:5px;margin:0 6px 2px 0;font-size:14px}</style>
 @php($out = $mode === 'salida')
 <div class="card table-wrap" style="padding:14px">
     <h2 style="margin-bottom:6px">{{ $out ? 'Material del pedido' : 'Material fuera' }}</h2>
@@ -10,8 +11,8 @@
             @php($goal = $out ? $e['needed'] : $e['scanned'])
             @continue(! $out && ! $e['scanned'])
             <tr>
-                <td style="width:44px">@if ($p = $e['article']->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
-                <td><span class="mono muted" style="font-size:12px">{{ $e['article']->reference }}</span><br>{{ $e['article']->name }}</td>
+                <td style="width:72px">@if ($p = $e['article']->backofficePhotoUrl())<a href="{{ $e['article']->backofficePhoto()->url() }}" target="_blank"><img class="thumb scan-ph" src="{{ $p }}" alt=""></a>@else<div class="thumb scan-ph"></div>@endif</td>
+                <td>@include('scan._loc', ['a' => $e['article']])<span class="mono muted" style="font-size:12px">{{ $e['article']->reference }}</span><br>{{ $e['article']->name }}</td>
                 <td class="num">{{ $goal }}</td>
                 <td class="num">
                     @if (! $out && $e['article']->sold)<span class="badge grey">Venta · no vuelve</span>
@@ -40,7 +41,7 @@
             @php($a = $rows->first()->unit->article)
             @php($c = ['out' => $rows->filter->isOut()->count(), 'ok' => $rows->where('return_status', 'ok')->count(), 'damaged' => $rows->where('return_status', 'damaged')->count(), 'lost' => $rows->where('return_status', 'lost')->count()])
             <tr>
-                <td><span class="mono">{{ $a->reference }}</span> <span class="badge grey">un solo QR</span>@if ($a->sold) <span class="badge grey">venta</span>@endif<br><span class="muted" style="font-size:13px">{{ $a->name }}</span></td>
+                <td>@include('scan._loc', ['a' => $a])<span class="mono">{{ $a->reference }}</span> <span class="badge grey">un solo QR</span>@if ($a->sold) <span class="badge grey">venta</span>@endif<br><span class="muted" style="font-size:13px">{{ $a->name }}</span></td>
                 <td style="text-align:right">
                     @if ($out)
                         <b>{{ $rows->count() }}</b> salen
@@ -55,7 +56,8 @@
         @endforeach
         @forelse ($single->sortByDesc($out ? 'out_at' : 'in_at') as $u)
             <tr>
-                <td><span class="mono">{{ $u->unit->code }}</span><br><span class="muted" style="font-size:13px">{{ $u->unit->article->name }}</span></td>
+                <td><div style="display:flex;gap:8px;align-items:center">@if ($p = $u->unit->article->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@endif
+                    <div>@include('scan._loc', ['a' => $u->unit->article])<span class="mono">{{ $u->unit->code }}</span><br><span class="muted" style="font-size:13px">{{ $u->unit->article->name }}</span></div></div></td>
                 <td style="text-align:right">
                     @if ($out)
                         @if ($u->isRemovable())

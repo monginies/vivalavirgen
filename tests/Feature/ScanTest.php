@@ -219,4 +219,13 @@ class ScanTest extends TestCase
         // Se ve como venta en la ficha y en la proforma
         $this->actingAs($this->user)->get(route('articles.show', $candle))->assertSee('Venta');
     }
+
+    public function test_out_screen_shows_locators_in_warehouse_order(): void
+    {
+        $this->chair->update(['location' => 'H3-2']);
+        $this->table->update(['location' => 'B1-1']);
+        $this->actingAs($this->user)->get(route('scan.show', [$this->order, 'salida']))->assertOk()
+            ->assertSee('<span class="scan-loc" title="Localizador">B1-1</span>', false)
+            ->assertSeeInOrder(['B1-1', 'Mesa', 'H3-2', 'Butaca']);
+    }
 }
