@@ -59,8 +59,7 @@
             <tr>
                 <td style="width:56px">@if ($l->article->mainPhoto)<img class="thumb" src="{{ $l->article->mainPhoto->thumbUrl() }}" alt="">@endif</td>
                 <td>{{ $l->article->name }}@if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:13px">Incluye: {{ $inc }}</span>@endif
-                    @if ($l->custom_text)<div class="custom-text" style="margin-top:4px;padding:4px 8px;border-left:3px solid var(--sage);background:var(--sage-soft);white-space:pre-line;font-size:14px">«{{ $l->custom_text }}»</div>@endif
-                    @if ($l->article->customizable && ! $l->custom_text)<div class="hint" style="margin-top:4px">{{ $l->article->customPrompt() }}: pendiente de indicar. Escríbenos para concretarlo.</div>@endif</td>
+                    @include('partials.unit-texts', ['line' => $l, 'missing' => 'Escríbenos para concretarlos.'])</td>
                 <td class="num">{{ $l->quantity }}</td>
                 <td class="num">{{ $money($l->unit_price) }}</td>
                 <td class="num">{{ $money($l->total()) }}</td>

@@ -205,8 +205,7 @@
             <tr>
                 <td><span class="mono">{{ $l->article->reference }}</span> · <a href="{{ route('articles.show', $l->article) }}">{{ $l->article->name }}</a>
                     @if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:13px">Incluye: {{ $inc }}</span>@endif
-                    @if ($l->custom_text)<div class="custom-text" style="margin-top:4px;padding:4px 8px;border-left:3px solid var(--sage);background:var(--sage-soft);white-space:pre-line;font-size:14px">«{{ $l->custom_text }}»</div>@endif
-                    @if ($l->article->customizable && ! $l->custom_text)<div class="hint" style="margin-top:4px">Texto a pintar: <b>sin indicar</b>. Escríbelo en «Editar».</div>@endif</td>
+                    @include('partials.unit-texts', ['line' => $l, 'missing' => 'Escríbelos en «Editar».'])</td>
                 <td class="num" data-label="Cant.">{{ $l->quantity }}</td>
                 <td class="num hide-sm">{{ $money($l->unit_price) }}</td>
                 <td class="num" data-label="Importe">{{ $money($l->total()) }}</td>

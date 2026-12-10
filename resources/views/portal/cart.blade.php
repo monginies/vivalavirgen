@@ -46,8 +46,14 @@
                             <a href="{{ route('portal.article', $a->reference) }}">{{ $a->name }}</a>
                             @if ($a->sold)<div class="hint" style="margin:2px 0 0">Venta: no se devuelve</div>@endif
                             @if ($a->customizable)
-                                <label class="hint" for="t-{{ $a->id }}" style="display:block;margin:8px 0 4px">{{ $a->customPrompt() }} <span class="muted">(opcional, puedes concretarlo después)</span></label>
-                                <textarea id="t-{{ $a->id }}" name="texts[{{ $a->id }}]" rows="2" maxlength="2000" style="width:100%">{{ $cart['texts'][$a->id] ?? '' }}</textarea>
+                                {{-- Un recuadro por unidad: cada cartel lleva su frase --}}
+                                @php($vals = array_values((array) ($cart['texts'][$a->id] ?? [])))
+                                <div class="unit-texts" data-name="texts[{{ $a->id }}][]">
+                                    <div class="hint" style="margin:8px 0 4px">{{ $a->customPrompt() }}: <span class="muted">uno por unidad (opcional, puedes concretarlo después)</span></div>
+                                    @for ($n = 0; $n < $l['quantity']; $n++)
+                                        <input type="text" name="texts[{{ $a->id }}][]" value="{{ $vals[$n] ?? '' }}" maxlength="300" placeholder="{{ $n + 1 }}.º" style="margin-bottom:4px">
+                                    @endfor
+                                </div>
                             @endif
                             @if ($free !== null)
                                 <div class="hint">@if ($l['quantity'] > $free)<span class="err" style="margin:0">Solo quedan {{ $free }} libres para tu fecha</span>@else{{ $free }} libres para tu fecha @endif</div>
@@ -146,6 +152,20 @@
 (() => {
     const form = document.getElementById('cart-form');
     if (!form) return;
+    // Textos por unidad: tantos recuadros como cantidad
+    form.querySelectorAll('tbody tr').forEach(tr => {
+        const q = tr.querySelector('.q'), box = tr.querySelector('.unit-texts');
+        if (!q || !box) return;
+        q.addEventListener('input', () => {
+            const n = Math.min(200, Math.max(0, parseInt(q.value) || 0)), inputs = box.querySelectorAll('input');
+            for (let i = inputs.length; i < n; i++) {
+                const el = document.createElement('input');
+                el.type = 'text'; el.name = box.dataset.name; el.maxLength = 300; el.placeholder = (i + 1) + '.º'; el.style.marginBottom = '4px';
+                box.appendChild(el);
+            }
+            [...inputs].slice(n).forEach(el => el.remove());
+        });
+    });
     // «No hay …»: vacía y bloquea el nombre; al desmarcar, se puede escribir
     form.querySelectorAll('[data-none]').forEach(cb => cb.addEventListener('change', () => {
         const input = document.getElementById(cb.dataset.none);

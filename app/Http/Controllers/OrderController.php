@@ -7,6 +7,7 @@ use App\Enums\UnitStatus;
 use App\Models\Article;
 use App\Models\Client;
 use App\Models\Order;
+use App\Models\OrderLine;
 use App\Models\Setting;
 use App\Models\Venue;
 use App\Notifications\ProformaSent;
@@ -341,7 +342,8 @@ class OrderController extends Controller
             'lines.*.article_id' => ['nullable', Rule::exists('articles', 'id')],
             'lines.*.quantity' => ['nullable', 'integer', 'min:1', 'max:10000'],
             'lines.*.unit_price' => ['nullable', 'numeric', 'min:0', 'max:99999'],
-            'lines.*.custom_text' => ['nullable', 'string', 'max:2000'],
+            'lines.*.custom_texts' => ['nullable', 'array'],
+            'lines.*.custom_texts.*' => ['nullable', 'string', 'max:300'],
         ], [
             'lines.required' => 'Añade al menos un artículo.',
             'end_date.after_or_equal' => 'La recogida no puede ser anterior a la entrega.',
@@ -362,7 +364,7 @@ class OrderController extends Controller
                 'article_id' => (int) $articleId,
                 'quantity' => (int) $group->sum('quantity'),
                 'unit_price' => (float) ($group->first()['unit_price'] ?? $prices[$articleId] ?? 0),
-                'custom_text' => $group->pluck('custom_text')->map(fn ($t) => trim((string) $t))->filter()->join("\n") ?: null,
+                'custom_texts' => OrderLine::normalizeTexts($group->flatMap(fn ($l) => (array) ($l['custom_texts'] ?? []))->all(), (int) $group->sum('quantity')),
             ])
             ->values()
             ->all();

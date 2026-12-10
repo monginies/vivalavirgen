@@ -20,7 +20,7 @@ class Expedition
      * combinado, sus piezas (con `from` = de qué combinado vienen). Ordenadas por
      * localizador para recorrer el almacén en orden; sin localizador, al final.
      *
-     * @return array<int, array{article: Article, quantity: int, part: bool, from: ?string, text: ?string}>
+     * @return array<int, array{article: Article, quantity: int, part: bool, from: ?string, texts: ?array}>
      */
     public static function rows(Order $order): array
     {
@@ -29,12 +29,13 @@ class Expedition
         foreach ($order->lines->sortBy('id') as $line) {
             $a = $line->article;
             if (! $a->is_bundle) {
-                $rows[] = ['article' => $a, 'quantity' => $line->quantity, 'part' => false, 'from' => null, 'text' => $line->custom_text];
+                $rows[] = ['article' => $a, 'quantity' => $line->quantity, 'part' => false, 'from' => null,
+                    'texts' => $a->customizable || $line->custom_texts ? $line->texts() : null];
 
                 continue;
             }
             foreach ($a->components as $c) {
-                $rows[] = ['article' => $c, 'quantity' => $line->quantity * $c->pivot->quantity, 'part' => true, 'from' => "{$line->quantity} × {$a->name}", 'text' => null];
+                $rows[] = ['article' => $c, 'quantity' => $line->quantity * $c->pivot->quantity, 'part' => true, 'from' => "{$line->quantity} × {$a->name}", 'texts' => null];
             }
         }
 

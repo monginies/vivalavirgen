@@ -4,7 +4,7 @@
 @section('back_label', $order->exists ? 'Pedido' : 'Pedidos')
 @section('content')
 @php
-    $oldLines = old('lines', $order->lines->map(fn ($l) => ['article_id' => $l->article_id, 'quantity' => $l->quantity, 'unit_price' => $l->unit_price, 'custom_text' => $l->custom_text])->all());
+    $oldLines = old('lines', $order->lines->map(fn ($l) => ['article_id' => $l->article_id, 'quantity' => $l->quantity, 'unit_price' => $l->unit_price, 'custom_texts' => $l->custom_texts])->all());
     $oldLines = array_values($oldLines ?: [['article_id' => null, 'quantity' => 1, 'unit_price' => null]]);
 @endphp
 <div class="head">
@@ -74,8 +74,16 @@
                             @endforeach
                         </select>
                         @php($sel = $articles->firstWhere('id', $line['article_id']))
-                        <textarea name="lines[{{ $i }}][custom_text]" class="l-text" rows="2" maxlength="2000" style="margin-top:6px;width:100%"
-                            placeholder="{{ $sel?->customizable ? $sel->customPrompt() : 'Texto a pintar' }}" @unless ($sel?->customizable || filled($line['custom_text'] ?? null)) hidden @endunless>{{ $line['custom_text'] ?? '' }}</textarea>
+                        {{-- Artículo personalizable: un texto por unidad (cada cartel su frase) --}}
+                        @php($vals = array_values((array) ($line['custom_texts'] ?? [])))
+                        <div class="l-texts" data-name="lines[{{ $i }}][custom_texts][]" style="margin-top:6px" @unless ($sel?->customizable || array_filter($vals)) hidden @endunless>
+                            <div class="hint l-texts-label" style="margin:0 0 4px">{{ $sel?->customizable ? $sel->customPrompt() : 'Texto a pintar' }} (uno por unidad)</div>
+                            @if ($sel?->customizable || array_filter($vals))
+                                @for ($n = 0; $n < max(1, (int) $line['quantity']); $n++)
+                                    <input type="text" name="lines[{{ $i }}][custom_texts][]" value="{{ $vals[$n] ?? '' }}" maxlength="300" placeholder="{{ $n + 1 }}.º" style="margin-bottom:4px">
+                                @endfor
+                            @endif
+                        </div>
                     </td>
                     <td><input type="number" name="lines[{{ $i }}][quantity]" class="l-qty" min="1" step="1" value="{{ $line['quantity'] }}"></td>
                     <td><input type="number" name="lines[{{ $i }}][unit_price]" class="l-price" min="0" step="0.01" value="{{ $line['unit_price'] }}"></td>
@@ -199,13 +207,26 @@
             const price = e.target.selectedOptions[0]?.dataset.price;
             const p = e.target.closest('tr').querySelector('.l-price');
             if (price !== undefined) p.value = price;
-            // Artículo personalizable: cuadro para el texto (carteles…)
-            const prompt = e.target.selectedOptions[0]?.dataset.prompt, t = e.target.closest('tr').querySelector('.l-text');
-            t.hidden = !prompt && !t.value;
-            if (prompt) t.placeholder = prompt;
+            syncTexts(e.target.closest('tr'));
         }
         recalc();
     });
+    // Artículo personalizable: tantos recuadros de texto como unidades
+    function syncTexts(tr) {
+        const box = tr.querySelector('.l-texts'), prompt = tr.querySelector('.l-article').selectedOptions[0]?.dataset.prompt;
+        const inputs = box.querySelectorAll('input'), filled = [...inputs].some(i => i.value.trim());
+        box.hidden = !prompt && !filled;
+        if (box.hidden) return;
+        if (prompt) box.querySelector('.l-texts-label').textContent = prompt + ' (uno por unidad)';
+        const n = Math.min(200, Math.max(1, parseInt(tr.querySelector('.l-qty').value) || 1));
+        for (let i = inputs.length; i < n; i++) {
+            const el = document.createElement('input');
+            el.type = 'text'; el.name = box.dataset.name; el.maxLength = 300; el.placeholder = (i + 1) + '.º'; el.style.marginBottom = '4px';
+            box.appendChild(el);
+        }
+        [...inputs].slice(n).forEach(el => el.remove());
+    }
+    tbody.addEventListener('input', e => { if (e.target.classList.contains('l-qty')) syncTexts(e.target.closest('tr')); });
     tbody.addEventListener('click', e => {
         if (!e.target.classList.contains('l-del')) return;
         if (tbody.rows.length > 1) e.target.closest('tr').remove();
@@ -218,7 +239,10 @@
             el.name = el.name.replace(/lines\[\d+\]/, 'lines[' + next + ']');
             el.value = el.classList.contains('l-qty') ? 1 : '';
         });
-        tr.querySelector('.l-text').hidden = true;
+        const box = tr.querySelector('.l-texts');
+        box.dataset.name = box.dataset.name.replace(/lines\[\d+\]/, 'lines[' + next + ']');
+        box.querySelectorAll('input').forEach(el => el.remove());
+        box.hidden = true;
         next++;
         tbody.appendChild(tr);
         recalc();

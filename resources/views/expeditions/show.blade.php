@@ -54,7 +54,7 @@
                     @if ($r['article']->dimensions)<br><span class="muted" style="font-size:13px">{{ $r['article']->dimensions }}</span>@endif
                     @if ($r['from'])<br><span class="muted" style="font-size:13px">Pieza de: {{ $r['from'] }}</span>@endif
                     @if ($r['article']->sold)<br><span class="badge grey">Venta · no vuelve</span>@endif
-                    @if ($r['text'])<div style="margin-top:4px;padding:4px 8px;border-left:3px solid var(--sage-deep);background:var(--sage-soft);white-space:pre-line"><b>Pintar:</b> «{{ $r['text'] }}»</div>@elseif ($r['article']->customizable)<div class="hint"><b>Pintar:</b> texto sin indicar</div>@endif</td>
+                    @if ($r['texts'])<div style="margin-top:4px;padding:4px 8px;border-left:3px solid var(--sage-deep);background:var(--sage-soft)"><b>Pintar:</b><ol style="margin:2px 0 0;padding-left:20px">@foreach ($r['texts'] as $t)<li>{!! $t ? '«'.e($t).'»' : '<span class="muted">sin indicar</span>' !!}</li>@endforeach</ol></div>@endif</td>
                 <td class="num"><b>{{ $r['quantity'] }}</b></td>
             </tr>
         @endforeach
