@@ -2,9 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Enums\OrderStatus;
 use App\Enums\UnitStatus;
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\Client;
+use App\Models\Order;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -75,6 +78,52 @@ class PhotosTest extends TestCase
             'photos' => [UploadedFile::fake()->image('x.jpg'), UploadedFile::fake()->image('y.jpg')],
         ])->assertRedirect();
         $this->assertSame(2, Article::where('name', 'Mesa')->first()->photos()->count());
+    }
+
+    public function test_units_can_be_removed_safely(): void
+    {
+        $a = $this->article();
+        $a->addUnits(6); // SIL-0001-001 … 006
+        $u = fn ($n) => $a->units()->where('code', 'SIL-0001-00'.$n)->first();
+        $u(2)->update(['status' => UnitStatus::Retired]);
+        $u(3)->update(['status' => UnitStatus::Maintenance]);
+        $u(4)->update(['status' => UnitStatus::Rented]);
+        $user = User::factory()->create();
+        $data = ['category_id' => $a->category_id, 'name' => $a->name, 'rental_price' => 5, 'replacement_price' => 50, 'active' => 1];
+        $codes = fn () => $a->units()->pluck('code')->map(fn ($c) => substr($c, -1))->join(',');
+
+        // El formulario ofrece quitar hasta las no alquiladas (5)
+        $this->actingAs($user)->get(route('articles.edit', $a))->assertOk()
+            ->assertSee('name="remove_units"', false)->assertSee('data-max="5"', false);
+
+        // Se quitan primero de baja y en reparación, luego la disponible de código más alto
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['remove_units' => 3])
+            ->assertSessionHasNoErrors()->assertSessionHas('status', 'Artículo actualizado. Se han quitado 3 unidades.');
+        $this->assertSame('1,4,5', $codes());
+
+        // Nunca las alquiladas
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['remove_units' => 3])
+            ->assertSessionHasErrors(['remove_units' => 'Solo se pueden quitar 2: las demás están fuera con pedidos.']);
+        $this->actingAs($user)->delete(route('units.destroy', $u(4)))->assertSessionHas('error');
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['remove_units' => 1, 'add_units' => 2])->assertSessionHasErrors('remove_units');
+        $this->assertSame('1,4,5', $codes());
+
+        // Ni tantas que no lleguen para lo ya reservado (un pedido pagado lleva 3)
+        $client = Client::create(['type' => 'individual', 'name' => 'Ana']);
+        $o = Order::create(['number' => 'PED-2026-0050', 'client_id' => $client->id, 'status' => OrderStatus::Paid,
+            'start_date' => today()->addDays(10), 'end_date' => today()->addDays(12)]);
+        $o->lines()->create(['article_id' => $a->id, 'quantity' => 3, 'unit_price' => 1]);
+        $this->actingAs($user)->put(route('articles.update', $a), $data + ['remove_units' => 1])
+            ->assertSessionHasErrors(['remove_units' => 'Los pedidos ya reservados necesitan hasta 3 a la vez; quitándolas quedarían 2 utilizables.']);
+        $this->actingAs($user)->delete(route('units.destroy', $u(1)))->assertSessionHas('error');
+        $this->assertSame('1,4,5', $codes());
+
+        // Sin ese pedido, cada unidad se puede borrar desde la ficha
+        $o->update(['status' => OrderStatus::Cancelled]);
+        $this->actingAs($user)->get(route('articles.show', $a))->assertOk()->assertSee('aria-label="Eliminar SIL-0001-001"', false)
+            ->assertDontSee('aria-label="Eliminar SIL-0001-004"', false);
+        $this->actingAs($user)->delete(route('units.destroy', $u(1)))->assertRedirect(route('articles.show', $a));
+        $this->assertSame('4,5', $codes());
     }
 
     public function test_units_can_be_added_from_the_edit_form(): void

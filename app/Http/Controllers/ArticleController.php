@@ -107,6 +107,19 @@ class ArticleController extends Controller
     public function update(Request $request, Article $article)
     {
         [$data, $components, $clients] = $this->validated($request, $article);
+        $added = $article->is_bundle ? 0 : (int) $request->input('add_units');
+        $removed = $article->is_bundle ? 0 : (int) $request->input('remove_units');
+        if ($added && $removed) {
+            throw ValidationException::withMessages(['remove_units' => 'Añade o quita unidades, pero no las dos cosas a la vez.']);
+        }
+        // Primero las que se quitan: si no se puede, no se guarda nada
+        if ($removed) {
+            try {
+                $article->removeUnits($removed);
+            } catch (\RuntimeException $e) {
+                throw ValidationException::withMessages(['remove_units' => $e->getMessage()]);
+            }
+        }
 
         DB::transaction(function () use ($article, $data, $components, $clients) {
             $article->update($data);
@@ -114,14 +127,15 @@ class ArticleController extends Controller
             $article->clients()->sync($clients);
         });
         // Unidades nuevas desde el formulario de edición (cada una con su código y QR)
-        $added = $article->is_bundle ? 0 : (int) $request->input('add_units');
         if ($added) {
             $article->addUnits($added, $request->input('acquired_at'));
         }
 
-        return redirect()->route('articles.show', $article)->with('status', $added
-            ? 'Artículo actualizado. '.($added === 1 ? 'Se ha añadido 1 unidad.' : "Se han añadido {$added} unidades.")
-            : 'Artículo actualizado.');
+        return redirect()->route('articles.show', $article)->with('status', 'Artículo actualizado.'.match (true) {
+            $added > 0 => $added === 1 ? ' Se ha añadido 1 unidad.' : " Se han añadido {$added} unidades.",
+            $removed > 0 => $removed === 1 ? ' Se ha quitado 1 unidad.' : " Se han quitado {$removed} unidades.",
+            default => '',
+        });
     }
 
     public function destroy(Article $article)
@@ -188,6 +202,7 @@ class ArticleController extends Controller
             'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp,gif', 'max:20480'],
             'initial_units' => $article ? ['prohibited'] : ['nullable', 'integer', 'min:0', 'max:500'],
             'add_units' => $article ? ['nullable', 'integer', 'min:0', 'max:500'] : ['prohibited'],
+            'remove_units' => $article ? ['nullable', 'integer', 'min:0', 'max:5000'] : ['prohibited'],
             'acquired_at' => ['nullable', 'date'],
             'components' => ['nullable', 'array', 'max:50'],
             'components.*.article_id' => ['nullable', Rule::exists('articles', 'id')->whereNull('deleted_at')],
@@ -200,7 +215,7 @@ class ArticleController extends Controller
         $data['shared_qr'] = ! $data['is_bundle'] && $request->boolean('shared_qr');
         $data['exclusive'] = $request->boolean('exclusive');
         $clients = $data['exclusive'] ? array_values(array_unique(array_map('intval', $data['clients'] ?? []))) : [];
-        unset($data['photos'], $data['initial_units'], $data['add_units'], $data['acquired_at'], $data['components'], $data['clients']);
+        unset($data['photos'], $data['initial_units'], $data['add_units'], $data['remove_units'], $data['acquired_at'], $data['components'], $data['clients']);
 
         $components = [];
         if ($data['is_bundle']) {

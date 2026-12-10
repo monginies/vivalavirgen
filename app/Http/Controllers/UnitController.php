@@ -53,6 +53,9 @@ class UnitController extends Controller
     public function destroy(Unit $unit)
     {
         $article = $unit->article;
+        if ($problem = $article->removalProblem(collect([$unit]))) {
+            return back()->with('error', "No se puede eliminar {$unit->code}. {$problem}");
+        }
         $unit->delete();
 
         return redirect()->route('articles.show', $article)->with('status', "Unidad {$unit->code} eliminada.");

@@ -93,7 +93,10 @@
                 <td><span class="badge {{ $u->status->color() }}">{{ $u->status->label() }}</span></td>
                 <td class="muted hide-sm">{{ $u->acquired_at?->format('d/m/Y') }}</td>
                 <td class="muted hide-sm">{{ Str::limit($u->notes, 60) }}</td>
-                <td class="actions" style="justify-content:flex-end">@unless ($article->shared_qr)<a class="btn sec sm" href="{{ route('units.qr', $u) }}" target="_blank">QR</a>@endunless</td>
+                <td class="actions" style="justify-content:flex-end">@unless ($article->shared_qr)<a class="btn sec sm" href="{{ route('units.qr', $u) }}" target="_blank">QR</a>@endunless
+                    @unless ($u->status === \App\Enums\UnitStatus::Rented)
+                        <form method="post" action="{{ route('units.destroy', $u) }}" onsubmit="return confirm(@js('¿Eliminar la unidad '.$u->code.'?'.($article->shared_qr ? '' : ' Su QR dejará de funcionar.')))">@csrf @method('delete')<button class="btn danger sm" title="Eliminar esta unidad" aria-label="Eliminar {{ $u->code }}">×</button></form>
+                    @endunless</td>
             </tr>
         @empty
             <tr><td colspan="5" class="empty">Este artículo aún no tiene unidades.</td></tr>

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\UnitStatus;
+use App\Services\Availability;
 use App\Support\Qr;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -107,6 +109,52 @@ class Article extends Model
             ->max() ?? 0;
 
         return $prefix.str_pad($last + 1, 4, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Quita $count unidades: primero las de baja, luego las de reparación y por último
+     * las disponibles, de código más alto a más bajo. Nunca las alquiladas.
+     *
+     * @throws \RuntimeException si no se pueden quitar tantas (motivo en el mensaje)
+     */
+    public function removeUnits(int $count): void
+    {
+        DB::transaction(function () use ($count) {
+            $rank = [UnitStatus::Retired->value => 0, UnitStatus::Maintenance->value => 1, UnitStatus::Available->value => 2];
+            $candidates = $this->units()->reorder()->lockForUpdate()->get()
+                ->reject(fn (Unit $u) => $u->status === UnitStatus::Rented)
+                ->sort(fn (Unit $a, Unit $b) => [$rank[$a->status->value], strnatcmp($b->code, $a->code)] <=> [$rank[$b->status->value], 0])
+                ->values();
+            if ($candidates->count() < $count) {
+                throw new \RuntimeException("Solo se pueden quitar {$candidates->count()}: las demás están fuera con pedidos.");
+            }
+            $chosen = $candidates->take($count);
+            if ($problem = $this->removalProblem($chosen)) {
+                throw new \RuntimeException($problem);
+            }
+            $chosen->each->delete();
+        });
+    }
+
+    /**
+     * Motivo por el que no se pueden quitar esas unidades, o null si se puede:
+     * una alquilada, o que no queden suficientes para los pedidos ya reservados.
+     *
+     * @param  Collection<int, Unit>  $toRemove
+     */
+    public function removalProblem($toRemove): ?string
+    {
+        if ($out = $toRemove->first(fn (Unit $u) => $u->status === UnitStatus::Rented)) {
+            return "{$out->code} está fuera con un pedido: dale entrada antes de quitarla.";
+        }
+        $usable = fn (Unit $u) => ! in_array($u->status, [UnitStatus::Retired, UnitStatus::Maintenance], true);
+        $after = $this->units()->get()->filter($usable)->count() - $toRemove->filter($usable)->count();
+        $needed = (int) (Availability::reserved([$this->id], today(), today()->addYears(2))[$this->id] ?? 0);
+        if ($after < $needed) {
+            return "Los pedidos ya reservados necesitan hasta {$needed} a la vez; quitándolas quedarían {$after} utilizables.";
+        }
+
+        return null;
     }
 
     /** Crea $count unidades nuevas con código correlativo y token QR. */
