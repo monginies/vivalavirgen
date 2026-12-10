@@ -110,7 +110,7 @@ class PhotosTest extends TestCase
         $this->actingAs($user)->get(route('orders.show', $o))->assertSee($office->thumbUrl())->assertDontSee($web->thumbUrl());
         $this->actingAs($client, 'client')->get(route('portal.orders.show', $o->number))->assertSee($office->thumbUrl())->assertDontSee($web->thumbUrl());
         $this->assertNotNull(Expedition::photo($a->fresh()));
-        $html = view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban'], null), 'terms' => null])->render();
+        $html = view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban', 'bank', 'bizum'], null), 'terms' => null])->render();
         $this->assertStringContainsString('<img src="data:image/png;base64,', $html);
 
         // Pulsar otra vez la quita; borrarla también

@@ -280,7 +280,7 @@ class PortalTest extends TestCase
         $this->assertSame(3, preg_match_all('/type="text" name="lines\[\d+\]\[custom_texts\]\[\]"/', $edit));
 
         // Proforma y hoja de expedición lo llevan; sin texto, avisa
-        $html = view('pdf.proforma', ['order' => $order->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban'], null), 'terms' => null])->render();
+        $html = view('pdf.proforma', ['order' => $order->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban', 'bank', 'bizum'], null), 'terms' => null])->render();
         $this->assertStringContainsString('1. «Boda Ana y Luis» · 2. «Bienvenidos» · 3. «Candy bar»', $html);
         $order->update(['status' => OrderStatus::Paid]);
         $this->actingAs($staff)->get(route('expeditions.show', $order))->assertSee('Pintar:')->assertSeeInOrder(['Boda Ana y Luis', 'Bienvenidos', 'Candy bar']);

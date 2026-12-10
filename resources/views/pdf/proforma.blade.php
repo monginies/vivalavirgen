@@ -31,6 +31,9 @@
     .pay { margin-top: 18px; padding: 10px 12px; background: #5d604e; color: #fff; }
     .pay .label { color: #e7e4d8; }
     .terms { margin-top: 16px; font-size: 8.5pt; color: #4a4c3d; }
+    .conditions { font-size: 8.6pt; line-height: 1.5; color: #2e3028; }
+    .accept { margin-top: 8mm; padding: 4mm 5mm; border: 1px solid #d3d0c2; }
+    .sign-line { border-bottom: 1px solid #2e3028; height: 9mm; }
     .foot { position: fixed; bottom: -12mm; left: 0; right: 0; font-size: 7pt; color: #8a8b7c; text-align: center; }
 </style>
 </head>
@@ -136,15 +139,34 @@
 </td>
 </tr></table>
 
-@if ($company['iban'])
+@if ($company['iban'] || $company['bizum'])
 <div class="pay">
-    <div class="label">Forma de pago · Transferencia bancaria</div>
-    IBAN <b>{{ $company['iban'] }}</b> · Titular {{ $company['name'] }}<br>
+    <div class="label">Forma de pago</div>
+    @if ($company['iban'])Transferencia: IBAN <b>{{ $company['iban'] }}</b>@if ($company['bank']) · {{ $company['bank'] }}@endif · Titular {{ $company['name'] }}<br>@endif
+    @if ($company['bizum'])Bizum: <b>{{ $company['bizum'] }}</b><br>@endif
     Concepto: <b>{{ $order->number }}</b> · Importe: <b>{{ $eur($order->amountDue()) }}</b>
 </div>
 @endif
 
-@if ($terms)<div class="terms">{!! nl2br(e($terms)) !!}</div>@endif
+@if ($terms)
+{{-- Condiciones generales y aceptación del cliente --}}
+<div style="page-break-before: always"></div>
+<table class="head"><tr>
+    <td style="width:80px"><img class="logo" src="{{ public_path('img/logo-320.png') }}" alt=""></td>
+    <td><div class="serif" style="font-size:15pt">Viva la Virgen</div><div class="muted">Proforma {{ $order->number }}</div></td>
+    <td style="text-align:right"><h1 style="font-size:15pt">CONDICIONES GENERALES<br>DEL ALQUILER</h1></td>
+</tr></table>
+<div class="conditions">{!! nl2br(e($terms)) !!}</div>
+<div class="accept">
+    <div class="label">Aceptación del cliente</div>
+    Mediante firma o confirmación escrita, el cliente declara haber leído y aceptado todas las condiciones.
+    <table style="width:100%;margin-top:9mm"><tr>
+        <td style="width:45%">Firma del cliente:<div class="sign-line"></div></td>
+        <td style="width:35%;padding-left:6mm">Nombre completo:<div class="sign-line"></div></td>
+        <td style="padding-left:6mm">Fecha:<div class="sign-line"></div></td>
+    </tr></table>
+</div>
+@endif
 
 {{-- Página 2: precios de reposición del material alquilado --}}
 <div style="page-break-before: always"></div>

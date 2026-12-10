@@ -50,7 +50,7 @@ class Proforma
         return Pdf::loadView('pdf.proforma', [
             'order' => $order,
             'endClient' => $endClient,
-            'company' => collect(['name', 'tax_id', 'address', 'phone', 'email', 'iban'])
+            'company' => collect(['name', 'tax_id', 'address', 'phone', 'email', 'iban', 'bank', 'bizum'])
                 ->mapWithKeys(fn ($k) => [$k => Setting::get('company_'.$k)])->all(),
             'terms' => Setting::get('proforma_terms'),
         ])->setPaper('a4')->setOption('isFontSubsettingEnabled', true);

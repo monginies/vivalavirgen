@@ -99,7 +99,7 @@ class Settlement
         return Pdf::loadView('pdf.settlement', [
             'order' => $order,
             's' => self::for($order),
-            'company' => collect(['name', 'tax_id', 'address', 'phone', 'email', 'iban'])
+            'company' => collect(['name', 'tax_id', 'address', 'phone', 'email', 'iban', 'bank', 'bizum'])
                 ->mapWithKeys(fn ($k) => [$k => Setting::get('company_'.$k)])->all(),
         ])->setPaper('a4')->setOption('isFontSubsettingEnabled', true);
     }

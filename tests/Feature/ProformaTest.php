@@ -94,7 +94,7 @@ class ProformaTest extends TestCase
         $o->update(['proforma_sent_at' => now()]);
         $client = $o->client;
         $client->forceFill(['profession' => 'wedding', 'password' => 'secreta123', 'email_verified_at' => now(), 'approved_at' => now()])->save();
-        $html = fn () => view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban'], null), 'terms' => null])->render();
+        $html = fn () => view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban', 'bank', 'bizum'], null), 'terms' => null])->render();
 
         // Profesional: «Tu comisión», aparte, y el material ya con ella aplicada (450 − 45)
         $this->assertStringContainsString('class="commission"', $html());
@@ -136,7 +136,7 @@ class ProformaTest extends TestCase
         $this->assertEquals(815.50, $copy->amountDue()); // 550 + 115,50 IVA + 150 fianza
         $this->assertEquals(10, $o->fresh()->discount_percent); // el pedido no cambia
         $html = view('pdf.proforma', ['order' => $copy, 'endClient' => ['name' => 'Lucía y Juan', 'email' => 'lucia@example.com'],
-            'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban'], null), 'terms' => null])->render();
+            'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban', 'bank', 'bizum'], null), 'terms' => null])->render();
         $this->assertStringContainsString('Lucía y Juan', $html);
         $this->assertStringContainsString('Pedido gestionado por: <b>Bodas Bonitas</b>', $html);
         $this->assertStringNotContainsString('B12345678', $html); // el NIF del profesional no aparece
@@ -164,6 +164,26 @@ class ProformaTest extends TestCase
         $pro->update(['type' => 'individual', 'profession' => null]);
         $this->get(route('portal.orders.show', $o->number))->assertDontSee('Proforma para tu cliente');
         $this->post($route, ['action' => 'download', 'name' => 'X'])->assertForbidden();
+    }
+
+    public function test_proforma_has_conditions_payment_and_signature(): void
+    {
+        $o = $this->order();
+        $company = ['name' => 'María Verónica Elías', 'tax_id' => 'Y0000000Z', 'address' => 'Málaga', 'phone' => null, 'email' => null,
+            'iban' => 'ES00 0000 0000 0000 0000 0000', 'bank' => 'Banco Prueba', 'bizum' => '+34 600 000 000'];
+        $html = view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => $company, 'terms' => "1. Naturaleza contractual:\n12. Jurisdicción: Málaga"])->render();
+        $this->assertStringContainsString('CONDICIONES GENERALES<br>DEL ALQUILER', $html);
+        $this->assertStringContainsString('12. Jurisdicción: Málaga', $html);
+        $this->assertStringContainsString('Aceptación del cliente', $html);
+        $this->assertStringContainsString('Firma del cliente:', $html);
+        $this->assertStringContainsString('ES00 0000 0000 0000 0000 0000</b> · Banco Prueba · Titular María Verónica Elías', $html);
+        $this->assertStringContainsString('Bizum: <b>+34 600 000 000</b>', $html);
+
+        // Sin condiciones no hay esa página; solo Bizum también muestra el bloque de pago
+        $html = view('pdf.proforma', ['order' => $o->fresh(['client', 'lines.article']), 'company' => ['iban' => null] + $company, 'terms' => null])->render();
+        $this->assertStringNotContainsString('Aceptación del cliente', $html);
+        $this->assertStringContainsString('Bizum: <b>+34 600 000 000</b>', $html);
+        $this->assertStringNotContainsString('Transferencia:', $html);
     }
 
     public function test_client_downloads_own_proforma_only_after_sent(): void

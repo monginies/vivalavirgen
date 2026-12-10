@@ -76,9 +76,11 @@
     <tr class="grand"><td>{{ $s['due'] > 0 ? 'Importe a pagar' : 'Te devolvemos' }}</td><td class="num">{{ $eur($s['due'] > 0 ? $s['due'] : $s['refund']) }}</td></tr>
 </table>
 
-@if ($s['due'] > 0 && $company['iban'])
-<div class="pay"><div class="label" style="color:#e7e4d8">Forma de pago · Transferencia bancaria</div>
-    IBAN <b>{{ $company['iban'] }}</b> · Titular {{ $company['name'] }}<br>Concepto: <b>{{ $order->number }} liquidación</b> · Importe: <b>{{ $eur($s['due']) }}</b></div>
+@if ($s['due'] > 0 && ($company['iban'] || $company['bizum']))
+<div class="pay"><div class="label" style="color:#e7e4d8">Forma de pago</div>
+    @if ($company['iban'])Transferencia: IBAN <b>{{ $company['iban'] }}</b>@if ($company['bank']) · {{ $company['bank'] }}@endif · Titular {{ $company['name'] }}<br>@endif
+    @if ($company['bizum'])Bizum: <b>{{ $company['bizum'] }}</b><br>@endif
+    Concepto: <b>{{ $order->number }} liquidación</b> · Importe: <b>{{ $eur($s['due']) }}</b></div>
 @endif
 @if ($s['pending'])<p class="muted" style="margin-top:14px">Hay arreglos pendientes de valorar; te enviaremos la liquidación definitiva cuando estén.</p>@endif
 </body>
