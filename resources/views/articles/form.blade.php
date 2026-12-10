@@ -43,6 +43,15 @@
         <div class="hint">No tiene unidades propias. Al alquilarlo se reservan sus piezas, que dejan de estar disponibles sueltas en esas fechas. Su precio es el de esta ficha, no la suma de las piezas.</div>
         @error('is_bundle')<div class="err">{{ $message }}</div>@enderror
     </div>
+    <div class="field">
+        <label class="check"><input type="hidden" name="customizable" value="0"><input type="checkbox" name="customizable" value="1" id="f-customizable" @checked(old('customizable', $article->customizable))> Personalizable: el cliente indica un texto</label>
+        <div class="hint">Para carteles pintados a mano, caligrafía… En «Mi pedido» y en el pedido aparece un cuadro para escribir el texto; sale en la proforma y en la hoja de expedición. Es opcional: se puede concretar después.</div>
+        <div id="custom-prompt" style="margin-top:8px;max-width:460px" @unless (old('customizable', $article->customizable)) hidden @endunless>
+            @include('partials.field', ['name' => 'custom_prompt', 'label' => 'Pregunta para el cliente', 'value' => $article->custom_prompt, 'attrs' => 'maxlength=150 placeholder="Texto que quieres que pintemos"',
+                'hint' => 'Vacía: «Texto que quieres que pintemos». Ej.: «Nombres de las mesas (uno por línea)».'])
+        </div>
+        <script>document.getElementById('f-customizable').addEventListener('change', e => document.getElementById('custom-prompt').hidden = !e.target.checked);</script>
+    </div>
     <div class="field" id="shared-qr-field">
         <label class="check"><input type="hidden" name="shared_qr" value="0"><input type="checkbox" name="shared_qr" value="1" @checked(old('shared_qr', $article->shared_qr))> Un solo QR para todas las unidades</label>
         <div class="hint">Para artículos pequeños con muchas unidades (velas, cristalería): una sola etiqueta para la caja o la balda en lugar de una por unidad.

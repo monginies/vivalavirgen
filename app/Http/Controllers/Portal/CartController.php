@@ -223,6 +223,7 @@ class CartController extends Controller
             ]);
             $order->lines()->createMany($lines->map(fn ($l) => [
                 'article_id' => $l['article']->id, 'quantity' => $l['quantity'], 'unit_price' => $l['article']->rental_price,
+                'custom_text' => $l['article']->customizable ? ($cart['texts'][$l['article']->id] ?? null) : null,
             ])->all());
 
             return $order;
@@ -253,6 +254,8 @@ class CartController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
             'event_start_time' => ['nullable', 'date_format:H:i'],
             'event_end_time' => ['nullable', 'date_format:H:i'],
+            'texts' => ['nullable', 'array'],
+            'texts.*' => ['nullable', 'string', 'max:2000'],
             ...collect(Order::EVENT_PEOPLE)->mapWithKeys(fn ($x, $field) => [
                 $field => ['nullable', 'string', 'max:150'], $field.'_none' => ['nullable', 'boolean'],
             ])->all(),
@@ -265,6 +268,14 @@ class CartController extends Controller
 
         foreach ($v['quantities'] ?? [] as $id => $qty) {
             Cart::setQuantity((int) $id, (int) $qty);
+        }
+        // Textos de los artículos personalizables (carteles…)
+        if (isset($v['texts'])) {
+            $texts = Cart::get()['texts'];
+            foreach ($v['texts'] as $id => $text) {
+                $texts[(int) $id] = trim((string) $text) ?: null;
+            }
+            Cart::put(['texts' => array_filter($texts)]);
         }
         Cart::put(collect($v)->only(['event_date', 'venue_id', 'address', 'postal_code', 'city', 'notes', 'event_start_time', 'event_end_time'])->all());
         // Solo si el formulario los trae (añadir artículos o cambiar la fecha no los toca)

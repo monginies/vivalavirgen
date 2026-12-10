@@ -4,7 +4,7 @@
 @section('back_label', $order->exists ? 'Pedido' : 'Pedidos')
 @section('content')
 @php
-    $oldLines = old('lines', $order->lines->map(fn ($l) => ['article_id' => $l->article_id, 'quantity' => $l->quantity, 'unit_price' => $l->unit_price])->all());
+    $oldLines = old('lines', $order->lines->map(fn ($l) => ['article_id' => $l->article_id, 'quantity' => $l->quantity, 'unit_price' => $l->unit_price, 'custom_text' => $l->custom_text])->all());
     $oldLines = array_values($oldLines ?: [['article_id' => null, 'quantity' => 1, 'unit_price' => null]]);
 @endphp
 <div class="head">
@@ -68,11 +68,14 @@
                             @foreach ($articles->groupBy(fn ($a) => $a->category->name) as $cat => $group)
                                 <optgroup label="{{ $cat }}">
                                 @foreach ($group as $a)
-                                    <option value="{{ $a->id }}" data-price="{{ $a->rental_price }}" @selected($line['article_id'] == $a->id)>{{ $a->reference }} · {{ $a->name }}@if ($a->exclusive) (exclusivo)@endif</option>
+                                    <option value="{{ $a->id }}" data-price="{{ $a->rental_price }}" @if ($a->customizable) data-prompt="{{ $a->customPrompt() }}" @endif @selected($line['article_id'] == $a->id)>{{ $a->reference }} · {{ $a->name }}@if ($a->exclusive) (exclusivo)@endif</option>
                                 @endforeach
                                 </optgroup>
                             @endforeach
                         </select>
+                        @php($sel = $articles->firstWhere('id', $line['article_id']))
+                        <textarea name="lines[{{ $i }}][custom_text]" class="l-text" rows="2" maxlength="2000" style="margin-top:6px;width:100%"
+                            placeholder="{{ $sel?->customizable ? $sel->customPrompt() : 'Texto a pintar' }}" @unless ($sel?->customizable || filled($line['custom_text'] ?? null)) hidden @endunless>{{ $line['custom_text'] ?? '' }}</textarea>
                     </td>
                     <td><input type="number" name="lines[{{ $i }}][quantity]" class="l-qty" min="1" step="1" value="{{ $line['quantity'] }}"></td>
                     <td><input type="number" name="lines[{{ $i }}][unit_price]" class="l-price" min="0" step="0.01" value="{{ $line['unit_price'] }}"></td>
@@ -196,21 +199,26 @@
             const price = e.target.selectedOptions[0]?.dataset.price;
             const p = e.target.closest('tr').querySelector('.l-price');
             if (price !== undefined) p.value = price;
+            // Artículo personalizable: cuadro para el texto (carteles…)
+            const prompt = e.target.selectedOptions[0]?.dataset.prompt, t = e.target.closest('tr').querySelector('.l-text');
+            t.hidden = !prompt && !t.value;
+            if (prompt) t.placeholder = prompt;
         }
         recalc();
     });
     tbody.addEventListener('click', e => {
         if (!e.target.classList.contains('l-del')) return;
         if (tbody.rows.length > 1) e.target.closest('tr').remove();
-        else e.target.closest('tr').querySelectorAll('select,input').forEach(el => el.value = '');
+        else e.target.closest('tr').querySelectorAll('select,input,textarea').forEach(el => el.value = '');
         recalc();
     });
     document.getElementById('add-line').addEventListener('click', () => {
         const tr = tbody.rows[0].cloneNode(true);
-        tr.querySelectorAll('select,input').forEach(el => {
+        tr.querySelectorAll('select,input,textarea').forEach(el => {
             el.name = el.name.replace(/lines\[\d+\]/, 'lines[' + next + ']');
             el.value = el.classList.contains('l-qty') ? 1 : '';
         });
+        tr.querySelector('.l-text').hidden = true;
         next++;
         tbody.appendChild(tr);
         recalc();

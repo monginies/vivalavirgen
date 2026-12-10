@@ -89,7 +89,8 @@
         <tr>
             <td class="muted">{{ $l->article->reference }}</td>
             <td>{{ $l->article->name }}@if ($l->article->dimensions)<br><span class="muted" style="font-size:8pt">{{ $l->article->dimensions }}</span>@endif
-                @if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:8pt">Incluye: {{ $inc }}</span>@endif</td>
+                @if ($inc = $l->article->componentsSummary())<br><span class="muted" style="font-size:8pt">Incluye: {{ $inc }}</span>@endif
+                @if ($l->custom_text)<div style="margin-top:2px;font-size:8.5pt;white-space:pre-line"><span class="muted">Texto:</span> «{{ $l->custom_text }}»</div>@elseif ($l->article->customizable)<div class="muted" style="margin-top:2px;font-size:8pt">Texto a pintar: pendiente de indicar</div>@endif</td>
             <td class="num">{{ $l->quantity }}</td>
             <td class="num">{{ $eur($l->unit_price) }}</td>
             <td class="num">{{ $eur($l->total()) }}</td>

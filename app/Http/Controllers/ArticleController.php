@@ -195,6 +195,7 @@ class ArticleController extends Controller
             'description' => ['nullable', 'string', 'max:5000'],
             'dimensions' => ['nullable', 'string', 'max:255'],
             'location' => ['nullable', 'string', 'max:50'],
+            'custom_prompt' => ['nullable', 'string', 'max:150'],
             'rental_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'replacement_price' => ['required', 'numeric', 'min:0', 'max:99999999'],
             'notes' => ['nullable', 'string', 'max:5000'],
@@ -213,6 +214,10 @@ class ArticleController extends Controller
         $data['active'] = $request->boolean('active');
         $data['is_bundle'] = $request->boolean('is_bundle');
         $data['shared_qr'] = ! $data['is_bundle'] && $request->boolean('shared_qr');
+        $data['customizable'] = $request->boolean('customizable');
+        if (! $data['customizable']) {
+            $data['custom_prompt'] = null;
+        }
         $data['exclusive'] = $request->boolean('exclusive');
         $clients = $data['exclusive'] ? array_values(array_unique(array_map('intval', $data['clients'] ?? []))) : [];
         unset($data['photos'], $data['initial_units'], $data['add_units'], $data['remove_units'], $data['acquired_at'], $data['components'], $data['clients']);

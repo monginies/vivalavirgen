@@ -235,6 +235,54 @@ class PortalTest extends TestCase
         $this->actingAs($staff)->put(route('clients.update', $client), $data + ['discount_percent' => '120'])->assertSessionHasErrors('discount_percent');
     }
 
+    public function test_customizable_article_collects_text_to_paint(): void
+    {
+        $staff = User::factory()->create();
+        $sign = Article::create(['category_id' => $this->chair->category_id, 'reference' => 'SIL-0002', 'name' => 'Cartel pintado a mano',
+            'rental_price' => 9, 'replacement_price' => 20, 'active' => true]);
+        $sign->addUnits(5);
+
+        // Se marca como personalizable con su pregunta
+        $this->actingAs($staff)->put(route('articles.update', $sign), ['category_id' => $sign->category_id, 'name' => $sign->name,
+            'rental_price' => 9, 'replacement_price' => 20, 'active' => 1, 'customizable' => 1, 'custom_prompt' => 'Texto del cartel'])->assertSessionHasNoErrors();
+        $this->assertTrue($sign->fresh()->customizable);
+
+        // En «Mi pedido» aparece el cuadro, opcional
+        $client = Client::create(['type' => 'individual', 'name' => 'Ana', 'email' => 'ana@example.com', 'client_category_id' => ClientCategory::where('name', 'Esparto')->value('id')]);
+        $client->forceFill(['password' => 'secreta123', 'email_verified_at' => now(), 'approved_at' => now()])->save();
+        $this->actingAs($client, 'client')->post(route('portal.cart.add', $sign), ['quantity' => 2]);
+        $this->post(route('portal.cart.add', $this->chair), ['quantity' => 2]);
+        $this->get(route('portal.cart'))->assertOk()->assertSee('Texto del cartel')->assertSee('name="texts['.$sign->id.']"', false)
+            ->assertDontSee('name="texts['.$this->chair->id.']"', false);
+
+        $this->post(route('portal.checkout'), ['event_date' => now()->addWeeks(2)->next('Saturday')->toDateString(), 'city' => 'Málaga',
+            'event_start_time' => '18:00', 'event_end_time' => '23:00', 'event_wedding_none' => 1, 'event_catering_none' => 1, 'event_florist_none' => 1, 'referral_none' => 1,
+            'texts' => [$sign->id => "Ana & Luis\nBienvenidos"]])->assertSessionHasNoErrors();
+        $order = Order::with('lines')->firstOrFail();
+        $line = $order->lines->firstWhere('article_id', $sign->id);
+        $this->assertSame("Ana & Luis\nBienvenidos", $line->custom_text);
+        $this->assertNull($order->lines->firstWhere('article_id', $this->chair->id)->custom_text);
+        $this->get(route('portal.orders.show', $order->number))->assertSee('Ana &amp; Luis', false);
+
+        // En el backoffice se ve y se puede cambiar
+        $this->actingAs($staff)->get(route('orders.show', $order))->assertSee('Ana &amp; Luis', false);
+        $this->actingAs($staff)->get(route('orders.edit', $order))->assertSee('data-prompt="Texto del cartel"', false);
+        $this->actingAs($staff)->put(route('orders.update', $order), ['client_id' => $client->id, 'start_date' => $order->start_date->toDateString(),
+            'end_date' => $order->end_date->toDateString(), 'trucks' => 1, 'lines' => [
+                ['article_id' => $sign->id, 'quantity' => 2, 'unit_price' => 9, 'custom_text' => 'Boda Ana y Luis'],
+                ['article_id' => $this->chair->id, 'quantity' => 2, 'unit_price' => 10, 'custom_text' => ''],
+            ]])->assertSessionHasNoErrors();
+        $this->assertSame('Boda Ana y Luis', $order->fresh()->lines->firstWhere('article_id', $sign->id)->custom_text);
+
+        // Proforma y hoja de expedición lo llevan; sin texto, avisa
+        $html = view('pdf.proforma', ['order' => $order->fresh(['client', 'lines.article']), 'company' => array_fill_keys(['name', 'tax_id', 'address', 'phone', 'email', 'iban'], null), 'terms' => null])->render();
+        $this->assertStringContainsString('«Boda Ana y Luis»', $html);
+        $order->update(['status' => OrderStatus::Paid]);
+        $this->actingAs($staff)->get(route('expeditions.show', $order))->assertSee('Pintar:')->assertSee('Boda Ana y Luis');
+        $order->lines()->where('article_id', $sign->id)->update(['custom_text' => null]);
+        $this->actingAs($staff)->get(route('expeditions.show', $order))->assertSee('texto sin indicar');
+    }
+
     public function test_professional_sees_own_name_prefilled(): void
     {
         $client = Client::create(['type' => 'company', 'profession' => 'catering', 'name' => 'Catering Sol SL', 'trade_name' => 'Catering Sol', 'email' => 'sol@example.com']);

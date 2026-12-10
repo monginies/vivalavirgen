@@ -44,6 +44,10 @@
                         <td style="width:64px">@if ($a->mainPhoto)<img class="thumb" src="{{ $a->mainPhoto->thumbUrl() }}" alt="">@else<div class="thumb"></div>@endif</td>
                         <td>
                             <a href="{{ route('portal.article', $a->reference) }}">{{ $a->name }}</a>
+                            @if ($a->customizable)
+                                <label class="hint" for="t-{{ $a->id }}" style="display:block;margin:8px 0 4px">{{ $a->customPrompt() }} <span class="muted">(opcional, puedes concretarlo después)</span></label>
+                                <textarea id="t-{{ $a->id }}" name="texts[{{ $a->id }}]" rows="2" maxlength="2000" style="width:100%">{{ $cart['texts'][$a->id] ?? '' }}</textarea>
+                            @endif
                             @if ($free !== null)
                                 <div class="hint">@if ($l['quantity'] > $free)<span class="err" style="margin:0">Solo quedan {{ $free }} libres para tu fecha</span>@else{{ $free }} libres para tu fecha @endif</div>
                             @endif

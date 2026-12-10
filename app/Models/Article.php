@@ -21,7 +21,7 @@ class Article extends Model
     use SoftDeletes;
 
     protected $fillable = [
-        'category_id', 'is_bundle', 'shared_qr', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
+        'category_id', 'is_bundle', 'shared_qr', 'customizable', 'custom_prompt', 'exclusive', 'reference', 'name', 'description', 'dimensions', 'location',
         'rental_price', 'replacement_price', 'photo_path', 'notes', 'active',
     ];
 
@@ -33,6 +33,7 @@ class Article extends Model
             'active' => 'boolean',
             'is_bundle' => 'boolean',
             'shared_qr' => 'boolean',
+            'customizable' => 'boolean',
             'exclusive' => 'boolean',
         ];
     }
@@ -45,6 +46,12 @@ class Article extends Model
                 $a->qr_token = (string) Str::uuid();
             }
         });
+    }
+
+    /** Pregunta que ve el cliente en un artículo personalizable (carteles pintados a mano…). */
+    public function customPrompt(): string
+    {
+        return $this->custom_prompt ?: 'Texto que quieres que pintemos';
     }
 
     /** URL del QR del artículo (solo con shared_qr). */
