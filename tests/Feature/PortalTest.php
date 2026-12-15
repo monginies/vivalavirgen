@@ -67,9 +67,10 @@ class PortalTest extends TestCase
         $this->get('/')->assertOk()->assertSee('Sillas')->assertSee(route('portal.collection', 'sillas'));
         $this->get(route('portal.collection', 'sillas'))->assertOk()->assertSee('Silla Crossback')->assertSee('10,00 €')->assertSee('Ingresa para ver tu precio')->assertDontSee('60,00 €');
         $this->get(route('portal.article', 'SIL-0001'))->assertOk()->assertDontSee('60,00 €')->assertDontSee('reposición');
-        // «Mi pedido» sin cuenta: con importes, pero para enviarlo hay que entrar
+        // «Mi pedido» sin cuenta: solo el PVP de cada artículo, sin totales ni fianza
         $this->post(route('portal.cart.add', $this->chair), ['quantity' => 3]);
-        $this->get(route('portal.cart'))->assertOk()->assertSee('data-price="10.00"', false)->assertSee('Para enviar el pedido, entra con tu cuenta')->assertDontSee('Solicitar pedido');
+        $this->get(route('portal.cart'))->assertOk()->assertSee('PVP / ud.')->assertSee('10,00 €')->assertSee('entra con tu cuenta o crea una')
+            ->assertDontSee('id="s-total"', false)->assertDontSee('Reserva/fianza')->assertDontSee('Solicitar pedido');
         $this->delete(route('portal.cart.remove', $this->chair));
         $this->get('/?q=crossback')->assertOk()->assertSee('Silla Crossback');
         $this->get(route('portal.article', 'SIL-0001'))->assertOk()->assertSee('Añadir al pedido');

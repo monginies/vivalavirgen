@@ -4,6 +4,7 @@
 @php
     $money = fn ($v) => \App\Support\Money::eur($v);
     $approved = $client?->isApproved();
+    $totals = (bool) $client; // sin cuenta solo se ve el PVP de cada artículo
     $short = $lines->filter(fn ($l) => isset($availability[$l['article']->id]) && $l['quantity'] > $availability[$l['article']->id]);
 @endphp
 <div class="head"><h1>Mi pedido</h1>@if ($lines->isNotEmpty())<a class="btn sec" href="{{ route('portal.home') }}">+ Seguir añadiendo</a>@endif</div>
@@ -35,7 +36,7 @@
         <div class="card table-wrap">
             <h2>2. Material</h2>
             <table class="pt-lines">
-                <thead><tr><th colspan="2">Artículo</th><th class="num" style="width:110px">Cantidad</th><th class="num">Importe</th><th></th></tr></thead>
+                <thead><tr><th colspan="2">Artículo</th><th class="num" style="width:110px">Cantidad</th><th class="num">{{ $totals ? 'Importe' : 'PVP / ud.' }}</th><th></th></tr></thead>
                 <tbody>
                 @foreach ($lines as $l)
                     @php($a = $l['article'])
@@ -60,7 +61,7 @@
                             @endif
                         </td>
                         <td class="num"><input type="number" name="quantities[{{ $a->id }}]" value="{{ $l['quantity'] }}" min="0" max="10000" class="q" style="max-width:96px;text-align:right"></td>
-                        <td class="num l-total"></td>
+                        <td class="num l-total">@unless ($totals){{ $money($a->rental_price) }}@endunless</td>
                         <td class="num"><button class="btn danger sm" form="rm-{{ $a->id }}" title="Quitar">×</button></td>
                     </tr>
                 @endforeach
@@ -118,7 +119,8 @@
 
     <aside class="card pt-summary">
         <h2>Resumen</h2>
-        {{-- Los importes los ve todo el mundo; enviar el pedido exige cuenta aprobada --}}
+        {{-- Sin cuenta, solo el PVP de cada artículo; los importes, con cuenta; enviar el pedido, con cuenta aprobada --}}
+        @if ($totals)
             <dl class="props">
                 <dt>Material</dt><dd id="s-sub">—</dd>
                 @if ($discount > 0)<dt>Tu descuento {{ rtrim(rtrim(number_format($discount, 2, ',', ''), '0'), ',') }} %</dt><dd id="s-disc">—</dd>@endif
@@ -132,6 +134,7 @@
             </dl>
             <p class="hint" style="margin-top:8px">Al confirmar pagas la <b>reserva/fianza</b>, y como muy tarde {{ $settings['final_days'] }} días antes del evento, el <b>total de la proforma</b>. Si el evento es en menos de {{ $settings['single_days'] }} días, se paga todo junto. La reserva/fianza se devuelve después del evento, una vez revisado el material.</p>
             @if ($settings['minimum_material'] > 0)<p class="err" id="s-min" hidden>El pedido mínimo es de {{ $money($settings['minimum_material']) }} en material (sin IVA).</p>@endif
+        @endif
         @if ($approved)
             @if ($short->isNotEmpty())<p class="err">Algún artículo no tiene unidades suficientes para tu fecha: ajusta las cantidades y pulsa «Actualizar cantidades».</p>@endif
             @if (! $period)<p class="hint">Indica la fecha del evento para poder enviarlo.</p>@endif
@@ -140,7 +143,7 @@
             <p>Tu cuenta está pendiente de aprobación. Puedes dejar el pedido preparado; cuando la activemos verás tu precio de cliente y podrás enviarlo.</p>
             <button class="btn sec" style="width:100%;justify-content:center">Guardar pedido</button>
         @else
-            <p>Para enviar el pedido, entra con tu cuenta o crea una. Lo que has elegido se mantiene.</p>
+            <p>Para ver el importe de tu pedido (transporte, IVA y reserva/fianza) y enviarlo, entra con tu cuenta o crea una. Lo que has elegido se mantiene.</p>
             <a class="btn" style="width:100%;justify-content:center" href="{{ route('portal.login') }}">Entrar</a>
             <a class="btn sec" style="width:100%;justify-content:center;margin-top:8px" href="{{ route('portal.register') }}">Crear cuenta</a>
         @endif
@@ -181,6 +184,7 @@
     let transport = null;
 
     function recalc() {
+        if (!@json($totals)) return;
         let sub = 0;
         form.querySelectorAll('tbody tr').forEach(tr => {
             const t = (parseFloat(tr.dataset.price) || 0) * (parseInt(tr.querySelector('.q').value) || 0);
