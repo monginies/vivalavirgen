@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrderStatus;
+use App\Support\Money;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -15,8 +16,8 @@ class Order extends Model
         'number', 'client_id', 'status', 'source', 'event_date', 'event_start_time', 'event_end_time',
         'event_wedding', 'event_catering', 'event_florist', 'referral', 'venue_id', 'start_date', 'end_date', 'delivery_time', 'pickup_time',
         'destination_address', 'destination_city', 'destination_postal_code', 'distance_km', 'trucks',
-        'transport_manual', 'transport_amount', 'assembly_amount', 'discount_percent', 'deposit_amount', 'site_contact_name', 'site_contact_phone', 'logistics_notes',
-        'vat_rate', 'withholding_rate', 'expires_at', 'expiry_alerted_at', 'proforma_sent_at', 'proforma_sent_to', 'settlement_vat', 'settlement_sent_at', 'settlement_sent_to', 'paid_at', 'paid_by', 'notes', 'created_by',
+        'transport_manual', 'transport_amount', 'assembly_amount', 'discount_percent', 'deposit_amount', 'deposit_manual', 'site_contact_name', 'site_contact_phone', 'logistics_notes',
+        'vat_rate', 'withholding_rate', 'expires_at', 'expiry_alerted_at', 'proforma_sent_at', 'proforma_sent_to', 'settlement_vat', 'settlement_sent_at', 'settlement_sent_to', 'paid_at', 'paid_by', 'deposit_paid_at', 'payment_alerted_at', 'notes', 'created_by',
     ];
 
     protected function casts(): array
@@ -32,6 +33,9 @@ class Order extends Model
             'settlement_sent_at' => 'datetime',
             'settlement_vat' => 'boolean',
             'paid_at' => 'datetime',
+            'deposit_paid_at' => 'datetime',
+            'payment_alerted_at' => 'datetime',
+            'deposit_manual' => 'boolean',
             'distance_km' => 'integer',
             'transport_manual' => 'boolean',
             'transport_amount' => 'decimal:2',
@@ -198,6 +202,68 @@ class Order extends Model
     public function amountDue(): float
     {
         return round($this->total() + $this->deposit_amount, 2);
+    }
+
+    // --- Reserva/fianza y plazos de pago ---
+
+    /** Reserva/fianza: % del material a precio de tarifa (antes de la comisión), sin IVA. */
+    public static function depositFor(float $materialAtList): float
+    {
+        return round($materialAtList * Setting::number('deposit_percent') / 100, 2);
+    }
+
+    /** Día del evento (o de entrega si no hay fecha de evento). */
+    public function eventDay(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->event_date ?? $this->start_date)->startOfDay();
+    }
+
+    /** Último día para pagar la proforma entera (una semana antes del evento). */
+    public function paymentDeadline(): CarbonImmutable
+    {
+        return $this->eventDay()->subDays((int) Setting::number('final_payment_days'));
+    }
+
+    /**
+     * Pago único (proforma + fianza a la vez) cuando el evento está muy cerca.
+     * Si la fianza ya se cobró por separado, el pago ya va en dos partes.
+     */
+    public function singlePayment(): bool
+    {
+        if ($this->deposit_paid_at) {
+            return false;
+        }
+
+        return today()->diffInDays($this->eventDay(), false) < Setting::number('single_payment_days');
+    }
+
+    /** Fianza cobrada y proforma sin pagar con el plazo ya pasado. */
+    public function paymentOverdue(): bool
+    {
+        return $this->status === OrderStatus::Reserved && today()->greaterThan($this->paymentDeadline());
+    }
+
+    /** Pedidos con la fianza cobrada y la proforma vencida. */
+    public function scopeLatePayment(Builder $query): Builder
+    {
+        return $query->where('status', OrderStatus::Reserved)
+            ->whereRaw('COALESCE(event_date, start_date) < ?', [today()->addDays((int) Setting::number('final_payment_days'))->toDateString()]);
+    }
+
+    /** Texto del plan de pago para los emails (markdown). */
+    public function paymentPlanText(): string
+    {
+        $eur = fn ($v) => Money::eur($v);
+        if ($this->deposit_amount <= 0) {
+            return 'Total a pagar: **'.$eur($this->total()).'** (IVA incluido).';
+        }
+        if ($this->singlePayment()) {
+            return 'Como el evento es en menos de '.(int) Setting::number('single_payment_days').' días, se paga todo junto al confirmar: proforma '.$eur($this->total())
+                .' + reserva/fianza '.$eur($this->deposit_amount).' = **'.$eur($this->amountDue()).'**. La reserva/fianza se devuelve después del evento, una vez revisado el material.';
+        }
+
+        return 'Para confirmar el pedido: **reserva/fianza de '.$eur($this->deposit_amount).'** (sin IVA; se devuelve después del evento, una vez revisado el material). '
+            .'Después, **antes del '.$this->paymentDeadline()->format('d/m/Y').'**, el total de la proforma: **'.$eur($this->total()).'** (IVA incluido).';
     }
 
     /** Valor guardado cuando el cliente marca que no hay wedding planner, catering, florista o referido. */

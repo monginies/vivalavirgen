@@ -60,10 +60,10 @@ class PushTest extends TestCase
         $later = Order::create(['number' => 'PED-2026-0002', 'client_id' => $client->id, 'status' => OrderStatus::Requested,
             'start_date' => '2026-12-04', 'end_date' => '2026-12-06', 'expires_at' => now()->addDays(2)]);
 
-        $this->artisan('orders:expiry-alerts')->expectsOutput('Avisos enviados: 1')->assertSuccessful();
+        $this->artisan('orders:expiry-alerts')->expectsOutput('Avisos enviados: 1 de caducidad, 0 de pago')->assertSuccessful();
         $this->assertNotNull($o->fresh()->expiry_alerted_at);
         $this->assertNull($later->fresh()->expiry_alerted_at);
-        $this->artisan('orders:expiry-alerts')->expectsOutput('Avisos enviados: 0');
+        $this->artisan('orders:expiry-alerts')->expectsOutput('Avisos enviados: 0 de caducidad, 0 de pago');
 
         $this->actingAs(User::factory()->create())->post(route('orders.extend', $o), ['days' => 3]);
         $this->assertNull($o->fresh()->expiry_alerted_at);

@@ -132,19 +132,29 @@
     @endif
     <tr class="sub"><td><b>Total proforma</b></td><td class="num"><b>{{ $eur($order->total()) }}</b></td></tr>
     @if ($order->deposit_amount > 0)
-        <tr><td>Fianza</td><td class="num">+ {{ $eur($order->deposit_amount) }}</td></tr>
+        <tr><td>Reserva/fianza <span class="muted">(sin IVA, se devuelve)</span></td><td class="num">+ {{ $eur($order->deposit_amount) }}</td></tr>
     @endif
     <tr class="grand"><td>Total a pagar</td><td class="num">{{ $eur($order->amountDue()) }}</td></tr>
 </table>
 </td>
 </tr></table>
 
-@if ($company['iban'] || $company['bizum'])
+@php($paidAll = in_array($order->status, [\App\Enums\OrderStatus::Paid, \App\Enums\OrderStatus::Delivered, \App\Enums\OrderStatus::Returned, \App\Enums\OrderStatus::Closed], true))
+@if ($order->deposit_amount > 0 || $company['iban'] || $company['bizum'])
 <div class="pay">
     <div class="label">Forma de pago</div>
+    @if ($order->deposit_amount > 0 && ! $paidAll)
+        @if ($order->singlePayment())
+            <b>Pago único al confirmar: {{ $eur($order->amountDue()) }}</b> (proforma {{ $eur($order->total()) }} + reserva/fianza {{ $eur($order->deposit_amount) }}), porque el evento es en menos de {{ (int) \App\Models\Setting::number('single_payment_days') }} días.<br>
+        @else
+            1. Al confirmar, <b>reserva/fianza: {{ $eur($order->deposit_amount) }}</b>@if ($order->deposit_paid_at) (cobrada el {{ $order->deposit_paid_at->format('d/m/Y') }})@endif.<br>
+            2. Antes del <b>{{ $order->paymentDeadline()->format('d/m/Y') }}</b>, <b>total de la proforma: {{ $eur($order->total()) }}</b>.<br>
+        @endif
+        <span class="muted">La reserva/fianza no lleva IVA; se devuelve después del evento, una vez revisado el material, descontando roturas o pérdidas. Si se cancela el pedido, no se devuelve.</span><br>
+    @endif
     @if ($company['iban'])Transferencia: IBAN <b>{{ $company['iban'] }}</b>@if ($company['bank']) · {{ $company['bank'] }}@endif · Titular {{ $company['name'] }}<br>@endif
     @if ($company['bizum'])Bizum: <b>{{ $company['bizum'] }}</b><br>@endif
-    Concepto: <b>{{ $order->number }}</b> · Importe: <b>{{ $eur($order->amountDue()) }}</b>
+    Concepto: <b>{{ $order->number }}</b>@if ($order->deposit_amount <= 0 || $paidAll) · Importe: <b>{{ $eur($order->amountDue()) }}</b>@endif
 </div>
 @endif
 

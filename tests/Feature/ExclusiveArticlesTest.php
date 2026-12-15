@@ -33,6 +33,7 @@ class ExclusiveArticlesTest extends TestCase
     {
         parent::setUp();
         Setting::flushCache();
+        Setting::put('minimum_material', '0'); // el pedido mínimo se prueba en PaymentTest
         config(['services.openrouteservice.key' => null]);
         $this->user = User::factory()->create(['is_superadmin' => true]);
         $tier = ClientCategory::where('name', 'Esparto')->first();

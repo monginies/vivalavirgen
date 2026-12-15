@@ -42,6 +42,7 @@ class PortalTest extends TestCase
     {
         parent::setUp();
         Setting::flushCache();
+        Setting::put('minimum_material', '0'); // el pedido mínimo se prueba en PaymentTest
         config(['services.openrouteservice.key' => null]);
         $cat = Category::create(['name' => 'Sillas', 'code' => 'SIL']);
         $this->chair = Article::create(['category_id' => $cat->id, 'reference' => 'SIL-0001', 'name' => 'Silla Crossback', 'rental_price' => 10, 'replacement_price' => 60, 'active' => true]);

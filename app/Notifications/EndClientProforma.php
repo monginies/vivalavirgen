@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Models\Order;
-use App\Support\Money;
 use App\Support\Proforma;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -32,11 +31,9 @@ class EndClientProforma extends Notification
             ->subject("Proforma {$o->number} · Viva la Virgen")
             ->greeting("Hola, {$this->endClient['name']}:")
             ->line("**{$proName}** nos ha pedido que te enviemos la proforma del mobiliario para tu evento del ".($o->event_date ?? $o->start_date)->format('d/m/Y').'.')
-            ->line($o->deposit_amount > 0
-                ? 'Total '.Money::eur($o->total()).' (IVA incluido) + fianza '.Money::eur($o->deposit_amount).' = **total a pagar '.Money::eur($o->amountDue()).'**.'
-                : 'Total a pagar: **'.Money::eur($o->amountDue()).'** (IVA incluido).');
+            ->line($o->paymentPlanText());
         if ($o->expires_at && $o->status->isExpirable()) {
-            $mail->line("El material queda reservado hasta el {$o->expires_at->format('d/m/Y')}. Para confirmarlo, realiza el pago por transferencia antes de esa fecha indicando **{$o->number}** en el concepto.");
+            $mail->line("El material queda reservado hasta el {$o->expires_at->format('d/m/Y')}. Para confirmarlo, paga antes de esa fecha la reserva/fianza (o el pago único) indicando **{$o->number}** en el concepto.");
         }
         if ($pro->email) {
             $mail->cc($pro->email, $proName)->replyTo($pro->email, $proName);

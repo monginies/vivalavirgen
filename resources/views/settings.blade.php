@@ -3,7 +3,7 @@
 @section('content')
 @php
     $groups = [
-        'Precios y pedidos' => ['transport_price_per_km', 'transport_minimum', 'deposit_amount', 'prereservation_days', 'vat_rate', 'withholding_rate', 'base_address'],
+        'Precios y pedidos' => ['transport_price_per_km', 'transport_minimum', 'minimum_material', 'deposit_percent', 'prereservation_days', 'final_payment_days', 'single_payment_days', 'vat_rate', 'withholding_rate', 'base_address'],
         'Datos de la proforma' => ['company_name', 'company_tax_id', 'company_address', 'company_phone', 'company_email', 'company_iban', 'company_bank', 'company_bizum', 'proforma_terms'],
         'Web' => ['hero_title', 'hero_image', 'notify_email'],
     ];

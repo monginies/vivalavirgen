@@ -29,7 +29,7 @@
             @endif
             @if ($order->status->canCancel())
                 {{-- En la web, aquí; en la app instalada va junto a «Aceptar pedido» o bajo «Enviar proforma» --}}
-                <form method="post" action="{{ route('orders.transition', $order) }}" class="cancel-web" onsubmit="return confirm('¿Cancelar este pedido? El material quedará libre.')">@csrf
+                <form method="post" action="{{ route('orders.transition', $order) }}" class="cancel-web" onsubmit="return confirm('¿Cancelar este pedido? El material quedará libre.{{ $order->deposit_paid_at ? " La reserva/fianza cobrada no se devuelve." : "" }}')">@csrf
                     <input type="hidden" name="status" value="cancelled"><button class="btn danger sm">Cancelar pedido</button>
                 </form>
             @endif
@@ -44,6 +44,10 @@
         @endif
     </div>
 @endif
+@if ($order->status === \App\Enums\OrderStatus::Reserved)
+    <div class="flash {{ $order->paymentOverdue() ? 'ko' : 'ok' }}">Reserva/fianza cobrada el <b>{{ $order->deposit_paid_at?->format('d/m/Y') }}</b>.
+        Falta la proforma ({{ \App\Support\Money::eur($order->total()) }}): {{ $order->paymentOverdue() ? 'el plazo venció el' : 'plazo hasta el' }} <b>{{ $order->paymentDeadline()->format('d/m/Y') }}</b>.</div>
+@endif
 @if ($order->paid_at)
     <div class="flash ok">Marcado como pagado el <b>{{ $order->paid_at->format('d/m/Y') }}</b> a las <b>{{ $order->paid_at->format('H:i') }}</b>@if ($order->payer) por {{ $order->payer->name }}@endif.</div>
 @endif
@@ -55,6 +59,9 @@
 @php($S = \App\Enums\OrderStatus::class)
 @php($next = $order->status->next())
 @php($showNext = $next && $next[0] !== $S::ProformaSent)
+@if ($order->status === $S::ProformaSent && $order->singlePayment())
+    @php($next = [$S::Paid, 'Marcar pagado todo (proforma + fianza)'])
+@endif
 @if ($showNext || $order->status === $S::Expired || (! $next && ! $order->status->canCancel()))
 <div @class(['card', 'app-only' => $order->status === $S::Requested && $order->expires_at])>
     <div class="actions">
@@ -62,10 +69,17 @@
             <form method="post" action="{{ route('orders.transition', $order) }}">@csrf
                 <input type="hidden" name="status" value="{{ $next[0]->value }}"><button class="btn">{{ $next[1] }}</button>
             </form>
+            @if ($order->status === $S::ProformaSent)
+                {{-- La otra forma de pago: todo junto, o solo la fianza aunque el evento esté cerca --}}
+                @php($alt = $next[0] === $S::Paid ? [$S::Reserved, 'Solo reserva/fianza cobrada'] : [$S::Paid, 'Pagado todo de una vez'])
+                <form method="post" action="{{ route('orders.transition', $order) }}">@csrf
+                    <input type="hidden" name="status" value="{{ $alt[0]->value }}"><button class="btn sec">{{ $alt[1] }}</button>
+                </form>
+            @endif
         @endif
         @if ($order->status === $S::Requested)
             {{-- App instalada: cancelar a la derecha de «Aceptar pedido» --}}
-            <form method="post" action="{{ route('orders.transition', $order) }}" class="app-inline" onsubmit="return confirm('¿Cancelar este pedido? El material quedará libre.')">@csrf
+            <form method="post" action="{{ route('orders.transition', $order) }}" class="app-inline" onsubmit="return confirm('¿Cancelar este pedido? El material quedará libre.{{ $order->deposit_paid_at ? " La reserva/fianza cobrada no se devuelve." : "" }}')">@csrf
                 <input type="hidden" name="status" value="cancelled"><button class="btn danger">Cancelar pedido</button>
             </form>
         @endif
@@ -84,7 +98,7 @@
 @if (! in_array($order->status, [\App\Enums\OrderStatus::Cancelled, \App\Enums\OrderStatus::Expired], true))
 <div class="card" id="proforma">
     @php($pfEmail = old('email', $order->client->email))
-    <div class="head" style="margin-bottom:10px">@php($showAppEmail = $pfEmail && in_array($order->status, [\App\Enums\OrderStatus::Accepted, \App\Enums\OrderStatus::ProformaSent, \App\Enums\OrderStatus::Paid], true))
+    <div class="head" style="margin-bottom:10px">@php($showAppEmail = $pfEmail && $order->status->canSendProforma())
         <h2 @class(['has-app-email' => $showAppEmail]) style="margin:0"><span class="web-text">Proforma</span> @if ($showAppEmail)<span class="app-email">{{ $pfEmail }}</span>@endif</h2>
         @if ($order->client->phone)<a class="app-tel" href="tel:{{ preg_replace('/[^0-9+]/', '', $order->client->phone) }}">@include('partials.icon', ['i' => 'phone']){{ $order->client->phone }}</a>@endif
         <a class="btn sec sm web-only" href="{{ route('orders.proforma', $order) }}" target="_blank">Ver PDF</a></div>
@@ -94,7 +108,7 @@
     @if ($order->status === \App\Enums\OrderStatus::Requested)
         <p class="muted" style="margin:0">Podrás enviar la proforma cuando apruebes el pedido.</p>
     @endif
-    @if (in_array($order->status, [\App\Enums\OrderStatus::Accepted, \App\Enums\OrderStatus::ProformaSent, \App\Enums\OrderStatus::Paid], true))
+    @if ($order->status->canSendProforma())
         <form method="post" action="{{ route('orders.proforma.send', $order) }}" class="grid pf-form" style="grid-template-columns:minmax(0,320px) 1fr auto;gap:10px;align-items:end"
               onsubmit="const a = this.elements.assembly_amount; return !a || parseFloat(a.value) > 0 || confirm('El montaje está a 0 €. ¿Seguro que este pedido no lleva montaje?')">
             @csrf
@@ -114,7 +128,7 @@
         @endif
     @endif
     @if ($order->status->canCancel() && $order->status !== \App\Enums\OrderStatus::Requested)
-        <form method="post" action="{{ route('orders.transition', $order) }}" @class(['pf-cancel', 'app-only' => $order->status->isExpirable() && $order->expires_at]) style="margin-top:14px" onsubmit="return confirm('¿Cancelar este pedido? El material quedará libre.')">@csrf
+        <form method="post" action="{{ route('orders.transition', $order) }}" @class(['pf-cancel', 'app-only' => $order->status->isExpirable() && $order->expires_at]) style="margin-top:14px" onsubmit="return confirm('¿Cancelar este pedido? El material quedará libre.{{ $order->deposit_paid_at ? " La reserva/fianza cobrada no se devuelve." : "" }}')">@csrf
             <input type="hidden" name="status" value="cancelled"><button class="btn danger">Cancelar pedido</button>
         </form>
     @endif
@@ -196,6 +210,7 @@
     <div class="card">
         <h2>Importes</h2>
         @include('partials.order-totals', ['order' => $order, 'staff' => true])
+        @include('partials.payment-plan', ['order' => $order])
     </div>
 </div>
 

@@ -49,6 +49,7 @@
     <div class="card">
         <h2>Importe</h2>
         @include('partials.order-totals', ['order' => $order])
+        @include('partials.payment-plan', ['order' => $order])
     </div>
 </div>
 <div class="card table-wrap">

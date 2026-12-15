@@ -7,6 +7,7 @@ enum OrderStatus: string
     case Requested = 'requested';
     case Accepted = 'accepted';
     case ProformaSent = 'proforma_sent';
+    case Reserved = 'reserved';
     case Paid = 'paid';
     case Delivered = 'delivered';
     case Returned = 'returned';
@@ -20,6 +21,7 @@ enum OrderStatus: string
             self::Requested => 'Solicitado',
             self::Accepted => 'Aceptado',
             self::ProformaSent => 'Proforma enviada',
+            self::Reserved => 'Reservado',
             self::Paid => 'Pagado',
             self::Delivered => 'Entregado',
             self::Returned => 'Devuelto',
@@ -33,7 +35,7 @@ enum OrderStatus: string
     {
         return match ($this) {
             self::Requested, self::Accepted, self::ProformaSent => 'amber',
-            self::Paid => 'green',
+            self::Reserved, self::Paid => 'green',
             self::Delivered, self::Returned => 'blue',
             self::Closed, self::Cancelled, self::Expired => 'grey',
         };
@@ -42,7 +44,7 @@ enum OrderStatus: string
     /** Estados que retienen material. */
     public static function blocking(): array
     {
-        return [self::Requested, self::Accepted, self::ProformaSent, self::Paid, self::Delivered, self::Returned];
+        return [self::Requested, self::Accepted, self::ProformaSent, self::Reserved, self::Paid, self::Delivered, self::Returned];
     }
 
     /** Estados de pre-reserva: caducan si no se pagan a tiempo. */
@@ -70,7 +72,7 @@ enum OrderStatus: string
     /** Se pueden cambiar líneas, fechas y destino. */
     public function isEditable(): bool
     {
-        return in_array($this, [self::Requested, self::Accepted, self::ProformaSent, self::Paid], true);
+        return in_array($this, [self::Requested, self::Accepted, self::ProformaSent, self::Reserved, self::Paid], true);
     }
 
     /** Siguiente paso normal del flujo, con el texto del botón. */
@@ -79,7 +81,8 @@ enum OrderStatus: string
         return match ($this) {
             self::Requested => [self::Accepted, 'Aceptar pedido'],
             self::Accepted => [self::ProformaSent, 'Marcar proforma enviada'],
-            self::ProformaSent => [self::Paid, 'Marcar como pagado'],
+            self::ProformaSent => [self::Reserved, 'Marcar reserva/fianza cobrada'],
+            self::Reserved => [self::Paid, 'Marcar proforma pagada'],
             self::Paid => [self::Delivered, 'Marcar como entregado'],
             self::Delivered => [self::Returned, 'Marcar como devuelto'],
             self::Returned => [self::Closed, 'Dar entrada al material y cerrar'],
@@ -89,6 +92,12 @@ enum OrderStatus: string
 
     public function canCancel(): bool
     {
-        return in_array($this, [self::Requested, self::Accepted, self::ProformaSent, self::Paid], true);
+        return in_array($this, [self::Requested, self::Accepted, self::ProformaSent, self::Reserved, self::Paid], true);
+    }
+
+    /** Se puede enviar (o reenviar) la proforma. */
+    public function canSendProforma(): bool
+    {
+        return in_array($this, [self::Accepted, self::ProformaSent, self::Reserved, self::Paid], true);
     }
 }

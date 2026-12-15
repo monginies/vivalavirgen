@@ -54,7 +54,10 @@ class CartController extends Controller
                 'minimum' => Setting::number('transport_minimum'),
                 'vat' => Setting::number('vat_rate'),
                 'withholding' => Setting::number('withholding_rate'),
-                'deposit' => Setting::number('deposit_amount'),
+                'deposit_pct' => Setting::number('deposit_percent'),
+                'minimum_material' => Setting::number('minimum_material'),
+                'final_days' => (int) Setting::number('final_payment_days'),
+                'single_days' => (int) Setting::number('single_payment_days'),
             ],
         ]);
     }
@@ -142,8 +145,11 @@ class CartController extends Controller
         $period = Cart::period();
 
         $errors = [];
+        $material = $lines->sum(fn ($l) => $l['quantity'] * $l['article']->rental_price);
         if ($lines->isEmpty()) {
             $errors['items'] = 'Tu pedido está vacío.';
+        } elseif (($min = Setting::number('minimum_material')) > 0 && $material < $min) {
+            $errors['items'] = 'El pedido mínimo es de '.Money::eur($min).' en material (sin IVA). Ahora llevas '.Money::eur($material).'.';
         }
         if (! $period) {
             $errors['event_date'] = 'Indica la fecha del evento.';
@@ -180,7 +186,7 @@ class CartController extends Controller
             }
         }
 
-        $order = DB::transaction(function () use ($client, $cart, $lines, $period, $venue, $km) {
+        $order = DB::transaction(function () use ($client, $cart, $lines, $period, $venue, $km, $material) {
             $items = $lines->map(fn ($l) => ['article_id' => $l['article']->id, 'quantity' => $l['quantity']]);
             if ($blocked = Availability::blockedFor($client->id, $items->pluck('article_id')->all())) {
                 throw ValidationException::withMessages(['items' => $lines->filter(fn ($l) => in_array($l['article']->id, $blocked, true))
@@ -216,7 +222,7 @@ class CartController extends Controller
                 'trucks' => 1,
                 'transport_amount' => Order::calculateTransport($km, 1),
                 'discount_percent' => $client->discountPercent(),
-                'deposit_amount' => Setting::number('deposit_amount'),
+                'deposit_amount' => Order::depositFor($material),
                 'vat_rate' => Setting::number('vat_rate'),
                 'withholding_rate' => Setting::number('withholding_rate'),
                 'expires_at' => now()->addDays((int) Setting::number('prereservation_days')),

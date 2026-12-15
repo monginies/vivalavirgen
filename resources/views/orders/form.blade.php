@@ -154,7 +154,11 @@
             @include('partials.field', ['name' => 'discount_percent', 'label' => 'Descuento / comisión sobre el material (%)', 'value' => $order->discount_percent, 'type' => 'number', 'step' => '0.01', 'min' => 0])
             @include('partials.field', ['name' => 'assembly_amount', 'label' => 'Montaje (€, sin IVA)', 'value' => $order->assembly_amount ?? 0, 'type' => 'number', 'step' => '0.01', 'min' => 0,
                 'hint' => 'Lleva IVA y no se le aplica el descuento.'])
-            @include('partials.field', ['name' => 'deposit_amount', 'label' => 'Fianza (€)', 'value' => $order->deposit_amount, 'type' => 'number', 'step' => '0.01', 'min' => 0])
+            <div>
+                @include('partials.field', ['name' => 'deposit_amount', 'label' => 'Reserva/fianza (€, sin IVA)', 'value' => $order->deposit_amount, 'type' => 'number', 'step' => '0.01', 'min' => 0,
+                    'hint' => $order->deposit_paid_at ? 'Ya cobrada: no cambia aunque cambies el material.' : rtrim(rtrim(number_format($settings['deposit_pct'], 2, ',', ''), '0'), ',').' % del material a precio de tarifa (antes de la comisión).'])
+                <label class="check" style="margin-top:-6px"><input type="checkbox" name="deposit_manual" value="1" id="f-deposit_manual" @checked(old('deposit_manual', $order->deposit_manual))> Fijar la fianza a mano</label>
+            </div>
         </div>
         @include('partials.field', ['name' => 'notes', 'label' => 'Notas', 'value' => $order->notes, 'type' => 'textarea'])
         <dl class="props" id="summary">
@@ -163,6 +167,7 @@
             <dt>Montaje</dt><dd id="s-as">—</dd>
             <dt>Base imponible aprox.</dt><dd id="s-base">—</dd>
         </dl>
+        <p class="err" id="s-min" hidden>El material no llega al pedido mínimo de {{ \App\Support\Money::eur($settings['minimum_material']) }} (a tarifa). Se puede guardar igualmente.</p>
     </div>
 
     <div class="actions">
@@ -173,7 +178,8 @@
 
 <script>
 (() => {
-    const perKm = {{ $settings['per_km'] }}, minimum = {{ $settings['minimum'] }};
+    const perKm = {{ $settings['per_km'] }}, minimum = {{ $settings['minimum'] }}, depositPct = {{ $settings['deposit_pct'] }}, minMaterial = {{ $settings['minimum_material'] }};
+    const depositPaid = @json((bool) $order->deposit_paid_at);
     const tbody = document.querySelector('#lines tbody');
     const eur = n => n.toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
     const num = el => parseFloat(el?.value) || 0;
@@ -194,6 +200,10 @@
             const trucks = Math.max(1, num(document.getElementById('f-trucks')));
             trInput.value = km ? Math.max(2 * km * perKm * trucks, minimum).toFixed(2) : '0.00';
         }
+        const depManual = document.getElementById('f-deposit_manual').checked, depInput = document.getElementById('f-deposit_amount');
+        depInput.readOnly = !depManual;
+        if (!depManual && !depositPaid) depInput.value = (Math.round(sub * depositPct) / 100).toFixed(2);
+        document.getElementById('s-min').hidden = !(minMaterial > 0 && sub > 0 && sub < minMaterial);
         const disc = sub * num(document.getElementById('f-discount_percent')) / 100;
         document.getElementById('s-sub').textContent = eur(sub - disc) + (disc ? ' (con ' + eur(disc) + ' de descuento)' : '');
         const assembly = num(document.getElementById('f-assembly_amount'));

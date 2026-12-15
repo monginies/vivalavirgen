@@ -127,12 +127,14 @@
                 <dt>IVA {{ rtrim(rtrim(number_format($settings['vat'], 2, ',', ''), '0'), ',') }} %</dt><dd id="s-vat">—</dd>
                 @if ($settings['withholding'] > 0)<dt>Retención IRPF {{ rtrim(rtrim(number_format($settings['withholding'], 2, ',', ''), '0'), ',') }} %</dt><dd id="s-wh">—</dd>@endif
                 <dt>Total</dt><dd id="s-total">—</dd>
-                <dt>Fianza</dt><dd>{{ $money($settings['deposit']) }}</dd>
+                <dt>Reserva/fianza <span class="muted">({{ rtrim(rtrim(number_format($settings['deposit_pct'], 2, ',', ''), '0'), ',') }} % del material, sin IVA)</span></dt><dd id="s-dep">—</dd>
                 <dt><b>Total a pagar</b></dt><dd><b id="s-due">—</b></dd>
             </dl>
+            <p class="hint" style="margin-top:8px">Al confirmar pagas la <b>reserva/fianza</b>, y como muy tarde {{ $settings['final_days'] }} días antes del evento, el <b>total de la proforma</b>. Si el evento es en menos de {{ $settings['single_days'] }} días, se paga todo junto. La reserva/fianza se devuelve después del evento, una vez revisado el material.</p>
+            @if ($settings['minimum_material'] > 0)<p class="err" id="s-min" hidden>El pedido mínimo es de {{ $money($settings['minimum_material']) }} en material (sin IVA).</p>@endif
             @if ($short->isNotEmpty())<p class="err">Algún artículo no tiene unidades suficientes para tu fecha: ajusta las cantidades y pulsa «Actualizar cantidades».</p>@endif
             @if (! $period)<p class="hint">Indica la fecha del evento para poder enviarlo.</p>@endif
-            <button class="btn" style="width:100%;justify-content:center" formaction="{{ route('portal.checkout') }}" @disabled($short->isNotEmpty() || ! $period)>Solicitar pedido</button>
+            <button class="btn" style="width:100%;justify-content:center" formaction="{{ route('portal.checkout') }}" @disabled($short->isNotEmpty() || ! $period) id="checkout-btn">Solicitar pedido</button>
         @elseif ($client)
             <p>Tu cuenta está pendiente de aprobación. Puedes dejar el pedido preparado; cuando la activemos verás los precios y podrás enviarlo.</p>
             <button class="btn sec" style="width:100%;justify-content:center">Guardar pedido</button>
@@ -172,7 +174,8 @@
         input.disabled = cb.checked;
         if (cb.checked) input.value = ''; else input.focus();
     }));
-    const approved = @json((bool) $approved), discount = @json((float) $discount), vat = @json((float) $settings['vat']), wh = @json((float) $settings['withholding']), deposit = @json((float) $settings['deposit']);
+    const approved = @json((bool) $approved), discount = @json((float) $discount), vat = @json((float) $settings['vat']), wh = @json((float) $settings['withholding']), depositPct = @json((float) $settings['deposit_pct']), minMaterial = @json((float) $settings['minimum_material']);
+    const btn = document.getElementById('checkout-btn'), btnLocked = btn?.disabled;
     const eur = n => n.toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
     let transport = null;
 
@@ -191,7 +194,11 @@
         document.getElementById('s-vat').textContent = eur(base * vat / 100);
         if (document.getElementById('s-wh')) document.getElementById('s-wh').textContent = '− ' + eur(base * wh / 100);
         document.getElementById('s-total').textContent = eur(base * (1 + vat / 100 - wh / 100));
+        const deposit = Math.round(sub * depositPct) / 100, low = minMaterial > 0 && sub < minMaterial;
+        document.getElementById('s-dep').textContent = eur(deposit);
         document.getElementById('s-due').textContent = eur(base * (1 + vat / 100 - wh / 100) + deposit);
+        if (document.getElementById('s-min')) document.getElementById('s-min').hidden = !low;
+        if (btn) btn.disabled = btnLocked || low;
     }
 
     // Transporte estimado según finca o dirección

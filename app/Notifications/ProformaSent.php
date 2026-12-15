@@ -3,7 +3,6 @@
 namespace App\Notifications;
 
 use App\Models\Order;
-use App\Support\Money;
 use App\Support\Proforma;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -27,11 +26,9 @@ class ProformaSent extends Notification
         if ($this->note) {
             $mail->line($this->note);
         }
-        $mail->line($o->deposit_amount > 0
-            ? 'Total '.Money::eur($o->total()).($o->withholding_rate > 0 ? ' (IVA incluido, retención descontada)' : ' (IVA incluido)').' + fianza '.Money::eur($o->deposit_amount).' = **total a pagar '.Money::eur($o->amountDue()).'**.'
-            : 'Total a pagar: **'.Money::eur($o->amountDue()).'** (IVA incluido).');
+        $mail->line($o->paymentPlanText());
         if ($o->expires_at && $o->status->isExpirable()) {
-            $mail->line("El material queda reservado hasta el {$o->expires_at->format('d/m/Y')}. Para confirmar el pedido, realiza el pago antes de esa fecha indicando **{$o->number}** en el concepto.");
+            $mail->line("El material queda reservado hasta el {$o->expires_at->format('d/m/Y')}. Para confirmarlo, paga antes de esa fecha la reserva/fianza (o el pago único) indicando **{$o->number}** en el concepto.");
         }
         if ($o->source === 'web') {
             $mail->action('Ver mi pedido', route('portal.orders.show', $o->number));

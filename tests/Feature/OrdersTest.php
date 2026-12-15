@@ -133,8 +133,10 @@ class OrdersTest extends TestCase
         $this->assertEquals(7, $order->withholding_rate);
         $this->assertEquals(19.32, $order->withholdingAmount());
         $this->assertEquals(314.64, $order->total());
-        // La fianza (150) no lleva retención
-        $this->assertEquals(464.64, $order->amountDue());
+        // Reserva/fianza automática: 25 % del material (36 €) = 9 €, sin IVA ni retención
+        $this->assertFalse($order->deposit_manual);
+        $this->assertEquals(9, $order->deposit_amount);
+        $this->assertEquals(323.64, $order->amountDue());
 
         $this->actingAs($this->user)->get(route('orders.show', $order))->assertOk()->assertSee('PED-');
     }
@@ -208,7 +210,7 @@ class OrdersTest extends TestCase
 
     public function test_transport_minimum_applies(): void
     {
-        $this->assertEquals(60, Order::calculateTransport(10, 1));
+        $this->assertEquals(95, Order::calculateTransport(10, 1));
         $this->assertEquals(0, Order::calculateTransport(null, 1));
     }
 
@@ -301,8 +303,8 @@ class OrdersTest extends TestCase
         $this->actingAs($staff)->get(route('settings.edit'))->assertForbidden();
 
         $this->actingAs($this->user)->put(route('settings.update'), [
-            'transport_price_per_km' => '0.8', 'transport_minimum' => '50', 'deposit_amount' => '200',
-            'prereservation_days' => '3', 'vat_rate' => '21', 'withholding_rate' => '7', 'base_address' => 'C/ Driza, 13',
+            'transport_price_per_km' => '0.8', 'transport_minimum' => '50', 'deposit_percent' => '25', 'minimum_material' => '1000',
+            'final_payment_days' => '7', 'single_payment_days' => '10', 'prereservation_days' => '3', 'vat_rate' => '21', 'withholding_rate' => '7', 'base_address' => 'C/ Driza, 13',
         ])->assertSessionHasNoErrors();
 
         Setting::flushCache();

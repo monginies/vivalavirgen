@@ -14,6 +14,7 @@ use App\Notifications\ProformaSent;
 use App\Services\Availability;
 use App\Services\Distance;
 use App\Support\Expedition;
+use App\Support\Money;
 use App\Support\Proforma;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Client\ConnectionException;
@@ -52,7 +53,7 @@ class OrderController extends Controller
             'end_date' => $request->end,
             'trucks' => 1,
             'discount_percent' => 0,
-            'deposit_amount' => Setting::number('deposit_amount'),
+            'deposit_amount' => 0,
         ]);
         if ($client = Client::with('category')->find($request->client)) {
             $order->discount_percent = $client->discountPercent();
@@ -88,7 +89,8 @@ class OrderController extends Controller
         });
 
         return redirect()->route('orders.show', $order)
-            ->with('status', "Pedido {$order->number} creado. El material queda pre-reservado hasta el {$order->expires_at->format('d/m/Y H:i')}.");
+            ->with('status', "Pedido {$order->number} creado. El material queda pre-reservado hasta el {$order->expires_at->format('d/m/Y H:i')}.")
+            ->with('error', $this->minimumWarning($order));
     }
 
     public function show(Order $order)
@@ -117,6 +119,9 @@ class OrderController extends Controller
     {
         abort_unless($order->status->isEditable(), 403, 'Este pedido ya no se puede modificar.');
         [$data, $lines] = $this->validated($request);
+        if ($order->deposit_paid_at && ! $data['deposit_manual']) {
+            unset($data['deposit_amount']); // ya cobrada: no cambia aunque cambie el material
+        }
 
         DB::transaction(function () use ($order, $data, $lines) {
             $this->assertAvailable($lines, $data['start_date'], $data['end_date'], $order->id, (int) $data['client_id']);
@@ -125,7 +130,8 @@ class OrderController extends Controller
             $order->lines()->createMany($lines);
         });
 
-        return redirect()->route('orders.show', $order)->with('status', 'Pedido actualizado.');
+        return redirect()->route('orders.show', $order)->with('status', 'Pedido actualizado.')
+            ->with('error', $this->minimumWarning($order->refresh()));
     }
 
     /** Avanza al siguiente estado, cancela o reactiva. */
@@ -137,6 +143,8 @@ class OrderController extends Controller
         $allowed = match (true) {
             $target === OrderStatus::Cancelled => $current->canCancel(),
             $target === OrderStatus::Requested => $current === OrderStatus::Expired,
+            // Pago único: proforma y fianza a la vez, sin pasar por «Reservado»
+            $target === OrderStatus::Paid && $current === OrderStatus::ProformaSent => true,
             default => ($current->next()[0] ?? null) === $target,
         };
         if (! $allowed || ($current->isExpirable() && $order->isOverdue() && $target !== OrderStatus::Cancelled)) {
@@ -161,10 +169,15 @@ class OrderController extends Controller
                     $row->delete();
                 }
             }
+            if ($target === OrderStatus::Reserved) {
+                $changes['expires_at'] = null; // reserva/fianza cobrada: ya no caduca
+                $changes['deposit_paid_at'] = now();
+            }
             if ($target === OrderStatus::Paid) {
                 $changes['expires_at'] = null; // pagado: ya no caduca
                 $changes['paid_at'] = now();
                 $changes['paid_by'] = auth()->id();
+                $changes['deposit_paid_at'] = $order->deposit_paid_at ?? now();
             }
             $order->update($changes);
         });
@@ -181,7 +194,7 @@ class OrderController extends Controller
     /** Envía la proforma por email al cliente y deja el pedido en «Proforma enviada». */
     public function sendProforma(Request $request, Order $order)
     {
-        abort_unless(in_array($order->status, [OrderStatus::Accepted, OrderStatus::ProformaSent, OrderStatus::Paid], true), 403,
+        abort_unless($order->status->canSendProforma(), 403,
             'La proforma se envía una vez aprobado el pedido.');
         if ($order->isOverdue()) {
             return back()->with('error', 'La pre-reserva ha caducado: reactívala o amplía el plazo antes de enviar la proforma.');
@@ -312,6 +325,8 @@ class OrderController extends Controller
             'settings' => [
                 'per_km' => Setting::number('transport_price_per_km'),
                 'minimum' => Setting::number('transport_minimum'),
+                'deposit_pct' => Setting::number('deposit_percent'),
+                'minimum_material' => Setting::number('minimum_material'),
             ],
         ];
     }
@@ -396,7 +411,10 @@ class OrderController extends Controller
                 ? (float) ($v['transport_amount'] ?? 0)
                 : Order::calculateTransport(isset($v['distance_km']) ? (float) $v['distance_km'] : null, (int) $v['trucks']),
             'discount_percent' => $v['discount_percent'] ?? 0,
-            'deposit_amount' => $v['deposit_amount'] ?? 0,
+            'deposit_manual' => $request->boolean('deposit_manual'),
+            'deposit_amount' => $request->boolean('deposit_manual')
+                ? (float) ($v['deposit_amount'] ?? 0)
+                : Order::depositFor(collect($lines)->sum(fn ($l) => $l['quantity'] * $l['unit_price'])),
             'assembly_amount' => $v['assembly_amount'] ?? 0,
             'notes' => $v['notes'] ?? null,
             'event_start_time' => $v['event_start_time'] ?? null,
@@ -407,6 +425,17 @@ class OrderController extends Controller
         }
 
         return [$data, $lines];
+    }
+
+    /** Aviso (no bloquea) si el material no llega al pedido mínimo. */
+    private function minimumWarning(Order $order): ?string
+    {
+        $min = Setting::number('minimum_material');
+        $sub = $order->load('lines')->subtotal();
+
+        return $min > 0 && $sub < $min
+            ? 'Ojo: el material suma '.Money::eur($sub).', por debajo del pedido mínimo de '.Money::eur($min).' (se guarda igualmente).'
+            : null;
     }
 
     private function assertAvailable(array $lines, $from, $to, ?int $exceptOrderId, int $clientId): void

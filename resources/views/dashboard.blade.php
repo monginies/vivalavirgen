@@ -71,6 +71,26 @@
         </table>
     </div>
 @endif
+@if ($reserved->isNotEmpty())
+    @php($late = $reserved->filter->paymentOverdue()->count())
+    <div class="card table-wrap" @if ($late) style="border:2px solid var(--red);background:#fbefea" @endif>
+        <div class="head" style="margin-bottom:4px">
+            <h2 style="margin:0;{{ $late ? 'color:var(--red)' : '' }}">{{ $reserved->count() }} {{ $reserved->count() > 1 ? 'pedidos reservados' : 'pedido reservado' }} con la proforma pendiente de pago@if ($late) · {{ $late }} fuera de plazo@endif</h2>
+        </div>
+        <p class="muted" style="margin:0 0 8px;font-size:14px">La reserva/fianza está cobrada; la proforma se paga como muy tarde {{ (int) \App\Models\Setting::number('final_payment_days') }} días antes del evento. Si se pasa el plazo, el pedido no se cancela solo: decidís vosotros.</p>
+        <table>
+            @foreach ($reserved as $o)
+                <tr>
+                    <td class="mono"><a href="{{ route('orders.show', $o) }}">{{ $o->number }}</a></td>
+                    <td class="grow">{{ $o->client->name }}</td>
+                    <td class="num">{{ \App\Support\Money::eur($o->total()) }}</td>
+                    <td><span class="badge {{ $o->paymentOverdue() ? 'red' : 'green' }}">{{ $o->paymentOverdue() ? 'Venció' : 'Hasta' }} el {{ $o->paymentDeadline()->format('d/m') }}</span><br><span class="muted" style="font-size:13px">evento {{ $o->eventDay()->format('d/m') }}</span></td>
+                    <td class="actions" style="justify-content:flex-end"><a class="btn sm" href="{{ route('orders.show', $o) }}">Revisar</a></td>
+                </tr>
+            @endforeach
+        </table>
+    </div>
+@endif
 @if ($pendingClients)
     <div class="flash ko"><b>{{ $pendingClients }}</b> cliente{{ $pendingClients > 1 ? 's' : '' }} de la web pendiente{{ $pendingClients > 1 ? 's' : '' }} de aprobar. <a href="{{ route('clients.index', ['pendientes' => 1]) }}">Revisar</a></div>
 @endif

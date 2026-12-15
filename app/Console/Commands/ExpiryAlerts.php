@@ -8,7 +8,10 @@ use App\Support\Money;
 use App\Support\Push;
 use Illuminate\Console\Command;
 
-/** Avisa al equipo (push) de las pre-reservas que caducan en las próximas 24 horas. Una vez por pedido. */
+/**
+ * Avisa al equipo (push) de las pre-reservas que caducan en las próximas 24 horas
+ * y de los pedidos reservados cuya proforma no se ha pagado en plazo. Una vez por pedido.
+ */
 class ExpiryAlerts extends Command
 {
     protected $signature = 'orders:expiry-alerts';
@@ -38,7 +41,17 @@ class ExpiryAlerts extends Command
             );
             $o->forceFill(['expiry_alerted_at' => now()])->saveQuietly();
         }
-        $this->info("Avisos enviados: {$orders->count()}");
+        $late = Order::with('client', 'lines')->latePayment()->whereNull('payment_alerted_at')->get();
+        foreach ($late as $o) {
+            Push::toOffice(
+                "Proforma sin pagar: {$o->number}",
+                "{$o->client->name} · ".Money::eur($o->total())." · plazo hasta el {$o->paymentDeadline()->format('d/m')} · evento el {$o->eventDay()->format('d/m')}",
+                route('orders.show', $o),
+                'payment-'.$o->id,
+            );
+            $o->forceFill(['payment_alerted_at' => now()])->saveQuietly();
+        }
+        $this->info("Avisos enviados: {$orders->count()} de caducidad, {$late->count()} de pago");
 
         return self::SUCCESS;
     }
