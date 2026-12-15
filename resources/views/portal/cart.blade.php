@@ -4,7 +4,7 @@
 @php
     $money = fn ($v) => \App\Support\Money::eur($v);
     $approved = $client?->isApproved();
-    $totals = (bool) $client; // sin cuenta solo se ve el PVP de cada artículo
+    $totals = (bool) $approved; // sin cuenta aprobada solo se ve el PVP de cada artículo
     $short = $lines->filter(fn ($l) => isset($availability[$l['article']->id]) && $l['quantity'] > $availability[$l['article']->id]);
 @endphp
 <div class="head"><h1>Mi pedido</h1>@if ($lines->isNotEmpty())<a class="btn sec" href="{{ route('portal.home') }}">+ Seguir añadiendo</a>@endif</div>
@@ -119,7 +119,7 @@
 
     <aside class="card pt-summary">
         <h2>Resumen</h2>
-        {{-- Sin cuenta, solo el PVP de cada artículo; los importes, con cuenta; enviar el pedido, con cuenta aprobada --}}
+        {{-- Sin cuenta aprobada, solo el PVP de cada artículo; importes y envío, con cuenta aprobada --}}
         @if ($totals)
             <dl class="props">
                 <dt>Material</dt><dd id="s-sub">—</dd>
@@ -140,7 +140,7 @@
             @if (! $period)<p class="hint">Indica la fecha del evento para poder enviarlo.</p>@endif
             <button class="btn" style="width:100%;justify-content:center" formaction="{{ route('portal.checkout') }}" @disabled($short->isNotEmpty() || ! $period) id="checkout-btn">Solicitar pedido</button>
         @elseif ($client)
-            <p>Tu cuenta está pendiente de aprobación. Puedes dejar el pedido preparado; cuando la activemos verás tu precio de cliente y podrás enviarlo.</p>
+            <p>Tu cuenta está pendiente de aprobación. Puedes dejar el pedido preparado; cuando la activemos verás el importe con tu precio de cliente y podrás enviarlo.</p>
             <button class="btn sec" style="width:100%;justify-content:center">Guardar pedido</button>
         @else
             <p>Para ver el importe de tu pedido (transporte, IVA y reserva/fianza) y enviarlo, entra con tu cuenta o crea una. Lo que has elegido se mantiene.</p>

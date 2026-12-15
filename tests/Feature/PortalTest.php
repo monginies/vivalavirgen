@@ -100,7 +100,7 @@ class PortalTest extends TestCase
 
         // Sin aprobar: puede preparar el pedido pero no enviarlo
         $this->post(route('portal.cart.add', $this->chair), ['quantity' => 5])->assertRedirect();
-        $this->get(route('portal.cart'))->assertOk()->assertSee('pendiente de aprobación');
+        $this->get(route('portal.cart'))->assertOk()->assertSee('pendiente de aprobación')->assertSee('PVP / ud.')->assertDontSee('id="s-total"', false);
         $this->post(route('portal.checkout'), ['event_date' => now()->next('Saturday')->toDateString(), 'city' => 'Málaga'])
             ->assertRedirect(route('portal.cart'))->assertSessionHas('error');
         $this->assertSame(0, Order::count());
