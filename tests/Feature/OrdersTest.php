@@ -315,7 +315,7 @@ class OrdersTest extends TestCase
         $this->get(route('orders.edit', $o))->assertSee($back(route('orders.show', $o), 'Pedido'), false);
         $this->get(route('orders.create'))->assertSee($back(route('orders.index'), 'Pedidos'), false);
         $this->get(route('articles.edit', $this->chair))->assertSee($back(route('articles.show', $this->chair), 'Artículo'), false);
-        $this->get(route('articles.show', $this->chair))->assertSee($back(route('articles.index'), 'Artículos'), false);
+        $this->get(route('articles.show', $this->chair))->assertSee($back(route('articles.index').'#art-'.$this->chair->id, 'Artículos'), false);
         $this->get(route('units.show', $this->chair->units()->first()))->assertSee($back(route('articles.show', $this->chair), 'Artículo'), false);
         $this->get(route('clients.edit', $this->client))->assertSee($back(route('clients.show', $this->client), 'Cliente'), false);
         // Las pantallas principales del menú no lo llevan

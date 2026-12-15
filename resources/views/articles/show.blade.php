@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', $article->name)
-@section('back', route('articles.index'))
+@section('back', session('articles.list', route('articles.index')).'#art-'.$article->id)
 @section('back_label', 'Artículos')
 @section('content')
 <div class="head">

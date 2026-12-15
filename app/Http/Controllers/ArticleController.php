@@ -17,6 +17,8 @@ class ArticleController extends Controller
 {
     public function index(Request $request)
     {
+        // Para volver a la misma página, búsqueda y categoría al salir de una ficha
+        session(['articles.list' => $request->fullUrl()]);
         $articles = Article::query()
             ->with(['category', 'mainPhoto', 'officePhoto'])
             ->withCount([
@@ -147,7 +149,7 @@ class ArticleController extends Controller
         $article->photos()->get()->each->delete();
         $article->delete();
 
-        return redirect()->route('articles.index')->with('status', 'Artículo eliminado.');
+        return redirect(session('articles.list', route('articles.index')))->with('status', 'Artículo eliminado.');
     }
 
     public function addUnits(Request $request, Article $article)
