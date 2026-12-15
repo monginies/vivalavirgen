@@ -53,7 +53,7 @@ class CartController extends Controller
                 'per_km' => Setting::number('transport_price_per_km'),
                 'minimum' => Setting::number('transport_minimum'),
                 'vat' => Setting::number('vat_rate'),
-                'withholding' => Setting::number('withholding_rate'),
+                'withholding' => $client?->withholdingRate() ?? 0,
                 'deposit_pct' => Setting::number('deposit_percent'),
                 'minimum_material' => Setting::number('minimum_material'),
                 'final_days' => (int) Setting::number('final_payment_days'),
@@ -224,7 +224,7 @@ class CartController extends Controller
                 'discount_percent' => $client->discountPercent(),
                 'deposit_amount' => Order::depositFor($material),
                 'vat_rate' => Setting::number('vat_rate'),
-                'withholding_rate' => Setting::number('withholding_rate'),
+                'withholding_rate' => $client->withholdingRate(),
                 'expires_at' => now()->addDays((int) Setting::number('prereservation_days')),
                 'notes' => $cart['notes'] ? "Nota del cliente:\n".$cart['notes'] : null,
             ]);

@@ -79,7 +79,7 @@ class OrderController extends Controller
                 'number' => Order::nextNumber(),
                 'status' => OrderStatus::Requested,
                 'vat_rate' => Setting::number('vat_rate'),
-                'withholding_rate' => Setting::number('withholding_rate'),
+                'withholding_rate' => Client::findOrFail($data['client_id'])->withholdingRate(),
                 'expires_at' => now()->addDays((int) Setting::number('prereservation_days')),
                 'created_by' => auth()->id(),
             ]);
@@ -119,6 +119,9 @@ class OrderController extends Controller
     {
         abort_unless($order->status->isEditable(), 403, 'Este pedido ya no se puede modificar.');
         [$data, $lines] = $this->validated($request);
+        // Retención según el tipo de cliente; si sigue siendo empresa, se mantiene el % con el que se creó
+        $client = Client::findOrFail($data['client_id']);
+        $data['withholding_rate'] = $client->type === 'company' && $order->withholding_rate > 0 ? $order->withholding_rate : $client->withholdingRate();
         if ($order->deposit_paid_at && ! $data['deposit_manual']) {
             unset($data['deposit_amount']); // ya cobrada: no cambia aunque cambie el material
         }

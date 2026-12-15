@@ -35,7 +35,7 @@ class Setting extends Model
             'hint' => 'Si no se cobra la reserva/fianza en este plazo, el pedido caduca y el material se libera.'],
         'vat_rate' => ['label' => 'IVA', 'unit' => '%', 'default' => '21', 'type' => 'number', 'hint' => null],
         'withholding_rate' => ['label' => 'Retención (IRPF)', 'unit' => '%', 'default' => '7', 'type' => 'number',
-            'hint' => 'Se descuenta en todos los pedidos, sobre la base imponible (material con descuento + transporte). No afecta a la fianza. Se aplica a los pedidos nuevos.'],
+            'hint' => 'Solo a clientes «Empresa o profesional» (a los particulares no se les aplica), sobre la base imponible (material con descuento + transporte + montaje). No afecta a la fianza ni a la proforma para el cliente final. Se aplica a los pedidos nuevos.'],
         'company_name' => ['label' => 'Proforma: titular / razón social', 'unit' => null, 'default' => null, 'type' => 'text', 'hint' => null],
         'company_tax_id' => ['label' => 'Proforma: CIF / NIF', 'unit' => null, 'default' => null, 'type' => 'text', 'hint' => null],
         'company_address' => ['label' => 'Proforma: dirección fiscal', 'unit' => null, 'default' => 'C/ Driza, 13 · 29006 Málaga', 'type' => 'text', 'hint' => null],

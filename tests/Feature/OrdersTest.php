@@ -108,6 +108,7 @@ class OrdersTest extends TestCase
 
     public function test_create_order_prereserves_and_calculates_transport(): void
     {
+        $this->client->update(['type' => 'company']); // la retención solo se aplica a empresas y profesionales
         $res = $this->actingAs($this->user)->post(route('orders.store'), [
             'client_id' => $this->client->id,
             'start_date' => '2026-12-04', 'end_date' => '2026-12-06',
@@ -206,6 +207,31 @@ class OrdersTest extends TestCase
         Order::whereKeyNot($o->id)->update(['status' => OrderStatus::Cancelled]);
         $this->actingAs($this->user)->post(route('orders.extend', $o), ['days' => 2])->assertSessionHas('status');
         $this->assertTrue($o->fresh()->expires_at->isFuture());
+    }
+
+    public function test_withholding_only_for_companies_and_professionals(): void
+    {
+        $post = fn ($method, $url) => $this->actingAs($this->user)->{$method}($url, [
+            'client_id' => $this->client->id, 'start_date' => '2026-12-04', 'end_date' => '2026-12-06', 'trucks' => 1,
+            'lines' => [['article_id' => $this->chair->id, 'quantity' => 2, 'unit_price' => 4.5]],
+        ]);
+
+        // Particular: sin retención
+        $post('post', route('orders.store'))->assertSessionHasNoErrors();
+        $o = Order::firstOrFail();
+        $this->assertEquals(0, $o->withholding_rate);
+        $this->assertEquals(0, $o->withholdingAmount());
+
+        // Pasa a empresa: al guardar el pedido se le aplica el 7 %
+        $this->client->update(['type' => 'company']);
+        $post('put', route('orders.update', $o))->assertSessionHasNoErrors();
+        $this->assertEquals(7, $o->fresh()->withholding_rate);
+
+        // Vuelve a particular: se quita
+        $this->client->update(['type' => 'individual']);
+        $post('put', route('orders.update', $o))->assertSessionHasNoErrors();
+        $this->assertEquals(0, $o->fresh()->withholding_rate);
+        $this->assertSame('Empresa o profesional', Client::TYPES['company']);
     }
 
     public function test_transport_minimum_applies(): void

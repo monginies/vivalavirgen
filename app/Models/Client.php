@@ -17,7 +17,7 @@ class Client extends Authenticatable implements MustVerifyEmail
 {
     use MustVerifyEmailTrait, Notifiable, SoftDeletes;
 
-    public const TYPES = ['company' => 'Empresa', 'individual' => 'Particular'];
+    public const TYPES = ['company' => 'Empresa o profesional', 'individual' => 'Particular'];
 
     /** Categoría profesional (solo empresas / profesionales). */
     public const PROFESSIONS = ['wedding' => 'Wedding', 'sitio' => 'Sitio', 'florista' => 'Florista', 'catering' => 'Catering'];
@@ -52,9 +52,8 @@ class Client extends Authenticatable implements MustVerifyEmail
 
     public function typeLabel(): string
     {
-        $label = self::TYPES[$this->type] ?? $this->type;
-
-        return $this->professionLabel() ? $label.' · '.$this->professionLabel() : $label;
+        // Con oficio, la etiqueta corta: «Empresa · Florista»
+        return $this->professionLabel() ? 'Empresa · '.$this->professionLabel() : (self::TYPES[$this->type] ?? $this->type);
     }
 
     public function professionLabel(): ?string
@@ -66,6 +65,12 @@ class Client extends Authenticatable implements MustVerifyEmail
     public function discountPercent(): float
     {
         return (float) ($this->discount_percent ?? $this->category?->discount_percent ?? 0);
+    }
+
+    /** Retención de IRPF: solo empresas y profesionales; a los particulares no se les aplica. */
+    public function withholdingRate(): float
+    {
+        return $this->type === 'company' ? Setting::number('withholding_rate') : 0.0;
     }
 
     public function hasOwnDiscount(): bool
