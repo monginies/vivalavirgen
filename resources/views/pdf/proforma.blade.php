@@ -30,6 +30,7 @@
     .deposit { margin-top: 8px; padding: 8px 12px; border: 1px solid #d3d0c2; }
     .pay { margin-top: 18px; padding: 10px 12px; background: #5d604e; color: #fff; }
     .pay .label { color: #e7e4d8; }
+    .pay .muted { color: #e7e4d8; }
     .terms { margin-top: 16px; font-size: 8.5pt; color: #4a4c3d; }
     .conditions { font-size: 8.6pt; line-height: 1.5; color: #2e3028; }
     .accept { margin-top: 8mm; padding: 4mm 5mm; border: 1px solid #d3d0c2; }
