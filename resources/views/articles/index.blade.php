@@ -17,7 +17,7 @@
         <thead><tr><th></th><th class="hide-sm">Referencia</th><th>Nombre</th><th class="hide-sm">Categoría</th><th class="num">Precio alquiler</th><th class="num">Disponibles / total</th><th></th></tr></thead>
         <tbody>
         @forelse ($articles as $a)
-            <tr id="art-{{ $a->id }}" style="scroll-margin-top:90px">
+            <tr id="art-{{ $a->id }}" style="scroll-margin-top:8px">
                 <td>@if ($p = $a->backofficePhotoUrl())<img class="thumb" src="{{ $p }}" alt="">@else<div class="thumb"></div>@endif</td>
                 <td class="mono hide-sm">{{ $a->reference }}</td>
                 <td class="grow">@if ($a->location)<span class="badge mono" style="background:#000;color:#fff;margin-right:6px" title="Localizador">{{ $a->location }}</span>@endif<a href="{{ route('articles.show', $a) }}">{{ $a->name }}</a>@if ($a->sold) <span class="badge grey">Venta</span>@endif @if ($a->exclusive) <span class="badge grey">Exclusivo</span>@endif @unless ($a->active) <span class="badge grey">Inactivo</span>@endunless</td>
