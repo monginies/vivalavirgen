@@ -63,9 +63,14 @@ class PortalTest extends TestCase
     {
         Notification::fake();
 
-        // Catálogo público sin precios
+        // Catálogo público: el precio de alquiler lo ve todo el mundo; el valor de reposición, nunca
         $this->get('/')->assertOk()->assertSee('Sillas')->assertSee(route('portal.collection', 'sillas'));
-        $this->get(route('portal.collection', 'sillas'))->assertOk()->assertSee('Silla Crossback')->assertSee('Ingresa para ver precios')->assertDontSee('10,00 €');
+        $this->get(route('portal.collection', 'sillas'))->assertOk()->assertSee('Silla Crossback')->assertSee('10,00 €')->assertSee('Ingresa para ver tu precio')->assertDontSee('60,00 €');
+        $this->get(route('portal.article', 'SIL-0001'))->assertOk()->assertDontSee('60,00 €')->assertDontSee('reposición');
+        // «Mi pedido» sin cuenta: con importes, pero para enviarlo hay que entrar
+        $this->post(route('portal.cart.add', $this->chair), ['quantity' => 3]);
+        $this->get(route('portal.cart'))->assertOk()->assertSee('data-price="10.00"', false)->assertSee('Para enviar el pedido, entra con tu cuenta')->assertDontSee('Solicitar pedido');
+        $this->delete(route('portal.cart.remove', $this->chair));
         $this->get('/?q=crossback')->assertOk()->assertSee('Silla Crossback');
         $this->get(route('portal.article', 'SIL-0001'))->assertOk()->assertSee('Añadir al pedido');
 
@@ -126,7 +131,7 @@ class PortalTest extends TestCase
         $this->assertSame(6, $order->lines->first()->quantity);
         $this->assertEquals(10, $order->discount_percent);
         $this->assertSame(30, $order->distance_km);
-        $this->assertEquals(60, $order->transport_amount); // 2 × 30 × 0,60 = 36 → mínimo 60
+        $this->assertEquals(95, $order->transport_amount); // 2 × 30 × 0,60 = 36 → mínimo 95
         $this->assertSame(Carbon::parse($saturday)->previous('Friday')->toDateString(), $order->start_date->toDateString());
         $this->assertStringContainsString('Montaje a las 10', $order->notes);
         $this->assertSame(['18:00', '02:00', 'Ana Bodas', 'No hay', 'Bodas Bonitas SL', null],
