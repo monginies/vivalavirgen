@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', 'Pedido '.$order->number)
-@section('back', route('orders.index'))
+@section('back', session('orders.list', route('orders.index')).'#ord-'.$order->id)
 @section('back_label', 'Pedidos')
 @section('content')
 @php($money = fn ($v) => \App\Support\Money::eur($v))

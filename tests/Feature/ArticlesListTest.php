@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Article;
 use App\Models\Category;
+use App\Models\Client;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -25,5 +26,20 @@ class ArticlesListTest extends TestCase
         $this->assertMatchesRegularExpression('/class="back-link" href="[^"]*articles\?[^"]*page=2[^"]*#art-'.$a->id.'"/', $html);
         $this->assertStringContainsString('category='.$cat->id, $html);
         $this->actingAs($user)->get(route('articles.index'))->assertSee('id="art-'.$a->id.'"', false);
+    }
+
+    public function test_orders_and_clients_also_remember_their_list(): void
+    {
+        $user = User::factory()->create(['is_superadmin' => true]);
+        $client = Client::create(['type' => 'individual', 'name' => 'Ana Pérez']);
+
+        $this->actingAs($user)->get(route('clients.index'))->assertSee('id="cli-'.$client->id.'"', false);
+        $this->actingAs($user)->get(route('clients.index', ['page' => 3, 'q' => 'ana']))->assertOk();
+        $this->actingAs($user)->get(route('clients.show', $client))
+            ->assertSee('page=3', false)->assertSee('#cli-'.$client->id.'"', false);
+
+        $this->actingAs($user)->get(route('orders.index', ['page' => 2, 'all' => 1]))->assertOk();
+        $this->actingAs($user)->get(route('orders.create'))->assertOk(); // la ficha nueva no rompe el recuerdo
+        $this->assertStringContainsString('page=2', session('orders.list'));
     }
 }

@@ -311,7 +311,7 @@ class OrdersTest extends TestCase
         $this->actingAs($this->user);
         $back = fn ($url, $label) => '<a class="back-link" href="'.$url.'"';
 
-        $this->get(route('orders.show', $o))->assertSee($back(route('orders.index'), 'Pedidos'), false)->assertSee('Pedidos</a>', false);
+        $this->get(route('orders.show', $o))->assertSee($back(route('orders.index').'#ord-'.$o->id, 'Pedidos'), false)->assertSee('Pedidos</a>', false);
         $this->get(route('orders.edit', $o))->assertSee($back(route('orders.show', $o), 'Pedido'), false);
         $this->get(route('orders.create'))->assertSee($back(route('orders.index'), 'Pedidos'), false);
         $this->get(route('articles.edit', $this->chair))->assertSee($back(route('articles.show', $this->chair), 'Artículo'), false);

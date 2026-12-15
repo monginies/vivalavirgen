@@ -12,6 +12,7 @@ class ClientController extends Controller
 {
     public function index(Request $request)
     {
+        session(['clients.list' => $request->fullUrl()]); // para volver a la misma página y filtros
         $clients = Client::query()
             ->with('category')
             ->when($request->boolean('pendientes'), fn ($q) => $q->whereNotNull('password')->whereNotNull('email_verified_at')->whereNull('approved_at'))
@@ -62,7 +63,7 @@ class ClientController extends Controller
     {
         $client->delete();
 
-        return redirect()->route('clients.index')->with('status', 'Cliente eliminado.');
+        return redirect(session('clients.list', route('clients.index')))->with('status', 'Cliente eliminado.');
     }
 
     /** Da acceso a la web de clientes (ver precios y pedir) y le avisa por email. */

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('title', $client->name)
-@section('back', route('clients.index'))
+@section('back', session('clients.list', route('clients.index')).'#cli-'.$client->id)
 @section('back_label', 'Clientes')
 @section('content')
 <div class="head">

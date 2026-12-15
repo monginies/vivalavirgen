@@ -18,7 +18,7 @@
         <thead><tr><th>Número</th><th>Cliente</th><th>Entrega</th><th class="hide-sm">Recogida</th><th class="hide-sm">Destino</th><th>Estado</th><th class="num">Total</th></tr></thead>
         <tbody>
         @forelse ($orders as $o)
-            <tr>
+            <tr id="ord-{{ $o->id }}" style="scroll-margin-top:90px">
                 <td class="mono"><a href="{{ route('orders.show', $o) }}">{{ $o->number }}</a>@if ($o->source === 'web') <span class="badge blue">Web</span>@endif</td>
                 <td class="grow">{{ $o->client->name }}</td>
                 <td data-label="Entrega">{{ $o->start_date->format('d/m/Y') }}</td>

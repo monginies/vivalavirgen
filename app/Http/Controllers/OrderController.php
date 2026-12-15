@@ -29,6 +29,7 @@ class OrderController extends Controller
 {
     public function index(Request $request)
     {
+        session(['orders.list' => $request->fullUrl()]); // para volver a la misma página y filtros
         Order::expireOverdue();
 
         $orders = Order::query()
