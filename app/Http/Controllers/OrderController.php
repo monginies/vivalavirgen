@@ -79,7 +79,7 @@ class OrderController extends Controller
                 'number' => Order::nextNumber(),
                 'status' => OrderStatus::Requested,
                 'vat_rate' => Setting::number('vat_rate'),
-                'withholding_rate' => Client::findOrFail($data['client_id'])->withholdingRate(),
+                'withholding_rate' => $data['end_client_pays'] ? 0 : Client::findOrFail($data['client_id'])->withholdingRate(),
                 'expires_at' => now()->addDays((int) Setting::number('prereservation_days')),
                 'created_by' => auth()->id(),
             ]);
@@ -121,7 +121,11 @@ class OrderController extends Controller
         [$data, $lines] = $this->validated($request);
         // Retención según el tipo de cliente; si sigue siendo empresa, se mantiene el % con el que se creó
         $client = Client::findOrFail($data['client_id']);
-        $data['withholding_rate'] = $client->type === 'company' && $order->withholding_rate > 0 ? $order->withholding_rate : $client->withholdingRate();
+        $data['withholding_rate'] = match (true) {
+            $data['end_client_pays'] => 0,
+            $client->type === 'company' && $order->withholding_rate > 0 => $order->withholding_rate,
+            default => $client->withholdingRate(),
+        };
         if ($order->deposit_paid_at && ! $data['deposit_manual']) {
             unset($data['deposit_amount']); // ya cobrada: no cambia aunque cambie el material
         }
@@ -227,6 +231,21 @@ class OrderController extends Controller
         $order->update($changes);
 
         return back()->with('status', "Proforma enviada a {$data['email']}.");
+    }
+
+    /** Comisión del profesional cuando paga el cliente final: marcarla liquidada (y cómo) o deshacerlo. */
+    public function commission(Request $request, Order $order)
+    {
+        abort_unless($order->end_client_pays && $order->discount_percent > 0, 404);
+        if ($request->boolean('undo')) {
+            $order->update(['commission_settled_at' => null, 'commission_method' => null]);
+
+            return back()->with('status', 'Comisión marcada como pendiente.');
+        }
+        $method = $request->validate(['method' => ['required', Rule::in(array_keys(Order::COMMISSION_METHODS))]])['method'];
+        $order->update(['commission_settled_at' => now(), 'commission_method' => $method]);
+
+        return back()->with('status', 'Comisión liquidada ('.mb_strtolower(Order::COMMISSION_METHODS[$method]).').');
     }
 
     /** Datos de logística (horas, contacto en el lugar, notas). Se pueden cambiar hasta cerrar el pedido. */
@@ -353,6 +372,10 @@ class OrderController extends Controller
             'deposit_amount' => ['nullable', 'numeric', 'min:0', 'max:99999'],
             'assembly_amount' => ['nullable', 'numeric', 'min:0', 'max:99999'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'end_client_name' => ['nullable', 'required_if_accepted:end_client_pays', 'string', 'max:150'],
+            'end_client_email' => ['nullable', 'email', 'max:255'],
+            'end_client_tax_id' => ['nullable', 'string', 'max:20'],
+            'end_client_address' => ['nullable', 'string', 'max:255'],
             'event_start_time' => ['nullable', 'date_format:H:i'],
             'event_end_time' => ['nullable', 'date_format:H:i'],
             ...array_fill_keys(array_keys(Order::EVENT_PEOPLE), ['nullable', 'string', 'max:150']),
@@ -371,6 +394,7 @@ class OrderController extends Controller
             'destination_postal_code.regex' => 'El código postal tiene 5 cifras.',
             'event_start_time.date_format' => 'La hora de inicio no es válida.',
             'event_end_time.date_format' => 'La hora de fin no es válida.',
+            'end_client_name.required_if_accepted' => 'Escribe el nombre del cliente final que paga.',
         ]);
 
         // Agrupar líneas por artículo e ignorar filas vacías
@@ -420,6 +444,11 @@ class OrderController extends Controller
                 : Order::depositFor(collect($lines)->sum(fn ($l) => $l['quantity'] * $l['unit_price'])),
             'assembly_amount' => $v['assembly_amount'] ?? 0,
             'notes' => $v['notes'] ?? null,
+            'end_client_pays' => $request->boolean('end_client_pays'),
+            'end_client_name' => $v['end_client_name'] ?? null,
+            'end_client_email' => $v['end_client_email'] ?? null,
+            'end_client_tax_id' => $v['end_client_tax_id'] ?? null,
+            'end_client_address' => $v['end_client_address'] ?? null,
             'event_start_time' => $v['event_start_time'] ?? null,
             'event_end_time' => $v['event_end_time'] ?? null,
         ];

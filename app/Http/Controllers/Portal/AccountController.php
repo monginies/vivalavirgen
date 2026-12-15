@@ -62,8 +62,8 @@ class AccountController extends Controller
             'email.required_if' => 'Escribe el email de tu cliente para enviársela.',
         ]);
         $endClient = collect($data)->except('action')->all();
-        // Para no tener que volver a escribirlo
-        session()->put("end_client.{$order->id}", $endClient);
+        // Se guardan en el pedido: el equipo los usa si al final paga el cliente final
+        $order->update(collect($endClient)->mapWithKeys(fn ($v, $k) => ["end_client_{$k}" => $v])->all());
 
         if ($data['action'] === 'download') {
             return Proforma::forEndClient($order, $endClient)->download(Proforma::filename($order));

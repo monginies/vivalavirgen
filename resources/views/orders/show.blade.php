@@ -55,6 +55,30 @@
     <div class="flash ko">La pre-reserva caducó y el material quedó libre. Puedes reactivarla si sigue habiendo disponibilidad.</div>
 @endif
 
+@if ($order->end_client_pays)
+<div class="card">
+    <h2>Paga el cliente final</h2>
+    <p style="margin-top:0"><b>{{ $order->end_client_name }}</b>@if ($order->end_client_tax_id) · {{ $order->end_client_tax_id }}@endif @if ($order->end_client_address) · {{ $order->end_client_address }}@endif @if ($order->end_client_email) · {{ $order->end_client_email }}@endif<br>
+        <span class="muted">Proforma y factura a su nombre, a precio de tarifa y sin retención. Pedido gestionado por {{ $order->client->trade_name ?: $order->client->name }}.</span></p>
+    @if ($order->discount_percent > 0)
+        <div class="head" style="margin:12px 0 6px"><h3 style="margin:0">Comisión del profesional: {{ rtrim(rtrim(number_format((float) $order->discount_percent, 2, ',', ''), '0'), ',') }} % · {{ $money($order->commissionAmount()) }}</h3></div>
+        @if ($order->commission_settled_at)
+            <form method="post" action="{{ route('orders.commission', $order) }}" class="actions" style="align-items:center">@csrf
+                <span class="badge green">Liquidada el {{ $order->commission_settled_at->format('d/m/Y') }} · {{ \App\Models\Order::COMMISSION_METHODS[$order->commission_method] ?? '' }}</span>
+                <input type="hidden" name="undo" value="1"><button class="btn sec sm">Deshacer</button>
+            </form>
+        @else
+            <form method="post" action="{{ route('orders.commission', $order) }}" class="actions" style="align-items:center">@csrf
+                <select name="method" required style="max-width:240px">
+                    @foreach (\App\Models\Order::COMMISSION_METHODS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                </select>
+                <button class="btn sm">Marcar comisión liquidada</button>
+            </form>
+        @endif
+    @endif
+</div>
+@endif
+
 {{-- «Proforma enviada» se marca sola al enviarla desde la tarjeta Proforma: sin botón aparte --}}
 @php($S = \App\Enums\OrderStatus::class)
 @php($next = $order->status->next())
@@ -97,7 +121,7 @@
 
 @if (! in_array($order->status, [\App\Enums\OrderStatus::Cancelled, \App\Enums\OrderStatus::Expired], true))
 <div class="card" id="proforma">
-    @php($pfEmail = old('email', $order->client->email))
+    @php($pfEmail = old('email', $order->end_client_pays ? ($order->end_client_email ?: $order->client->email) : $order->client->email))
     <div class="head" style="margin-bottom:10px">@php($showAppEmail = $pfEmail && $order->status->canSendProforma())
         <h2 @class(['has-app-email' => $showAppEmail]) style="margin:0"><span class="web-text">Proforma</span> @if ($showAppEmail)<span class="app-email">{{ $pfEmail }}</span>@endif</h2>
         @if ($order->client->phone)<a class="app-tel" href="tel:{{ preg_replace('/[^0-9+]/', '', $order->client->phone) }}">@include('partials.icon', ['i' => 'phone']){{ $order->client->phone }}</a>@endif
@@ -117,7 +141,7 @@
                     <input id="f-pf-assembly" type="number" name="assembly_amount" step="0.01" min="0" value="{{ old('assembly_amount', (float) $order->assembly_amount) }}">
                     @error('assembly_amount')<div class="err">{{ $message }}</div>@enderror</div>
             @endif
-            <div @class(['field pf-email', 'has-email' => $pfEmail]) style="margin:0"><label for="f-pf-email">Enviar a</label><input id="f-pf-email" type="email" name="email" value="{{ old('email', $order->client->email) }}" required></div>
+            <div @class(['field pf-email', 'has-email' => $pfEmail]) style="margin:0"><label for="f-pf-email">Enviar a</label><input id="f-pf-email" type="email" name="email" value="{{ $pfEmail }}" required></div>
             <div class="field pf-note" style="margin:0"><label for="f-pf-note">Mensaje (opcional)</label><input id="f-pf-note" type="text" name="note" value="{{ old('note') }}" placeholder="Ej.: Hemos incluido el montaje del viernes por la tarde."></div>
             <button class="btn">{{ $order->proforma_sent_at ? 'Reenviar proforma' : 'Enviar proforma' }}</button>
         </form>

@@ -41,6 +41,7 @@ class DashboardController extends Controller
             'toApprove' => Order::with('client', 'lines')->where('status', OrderStatus::Requested)->orderBy('created_at')->get(),
             'toSend' => Order::with('client', 'lines')->where('status', OrderStatus::Accepted)->orderBy('expires_at')->get(),
             'toPay' => Order::with('client', 'lines')->where('status', OrderStatus::ProformaSent)->orderBy('expires_at')->get(),
+            'commissions' => Order::with('client', 'lines')->commissionPending()->orderBy('start_date')->get(),
             'reserved' => Order::with('client', 'lines')->where('status', OrderStatus::Reserved)
                 ->orderByRaw('COALESCE(event_date, start_date)')->get(),
             'recentArticles' => Article::with('category')->withCount('units')->latest()->take(5)->get(),

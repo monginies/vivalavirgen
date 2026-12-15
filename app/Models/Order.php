@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Order extends Model
 {
     protected $fillable = [
-        'number', 'client_id', 'status', 'source', 'event_date', 'event_start_time', 'event_end_time',
+        'number', 'client_id', 'end_client_pays', 'end_client_name', 'end_client_email', 'end_client_tax_id', 'end_client_address',
+        'commission_settled_at', 'commission_method', 'status', 'source', 'event_date', 'event_start_time', 'event_end_time',
         'event_wedding', 'event_catering', 'event_florist', 'referral', 'venue_id', 'start_date', 'end_date', 'delivery_time', 'pickup_time',
         'destination_address', 'destination_city', 'destination_postal_code', 'distance_km', 'trucks',
         'transport_manual', 'transport_amount', 'assembly_amount', 'discount_percent', 'deposit_amount', 'deposit_manual', 'site_contact_name', 'site_contact_phone', 'logistics_notes',
@@ -36,6 +37,8 @@ class Order extends Model
             'deposit_paid_at' => 'datetime',
             'payment_alerted_at' => 'datetime',
             'deposit_manual' => 'boolean',
+            'end_client_pays' => 'boolean',
+            'commission_settled_at' => 'datetime',
             'distance_km' => 'integer',
             'transport_manual' => 'boolean',
             'transport_amount' => 'decimal:2',
@@ -164,9 +167,34 @@ class Order extends Model
         return round($this->lines->sum(fn ($l) => $l->quantity * $l->unit_price), 2);
     }
 
+    /** Descuento aplicado al pedido. Si paga el cliente final, va a tarifa: la comisión se liquida aparte. */
     public function discountAmount(): float
     {
+        return $this->end_client_pays ? 0.0 : $this->commissionAmount();
+    }
+
+    /** Descuento / comisión del cliente sobre el material, se aplique o no al pedido. */
+    public function commissionAmount(): float
+    {
         return round($this->subtotal() * $this->discount_percent / 100, 2);
+    }
+
+    public const COMMISSION_METHODS = ['invoice' => 'Nos hace factura', 'deducted' => 'Descontada de un pago'];
+
+    /** Datos del cliente final para la proforma y la factura, si paga él. */
+    public function endClient(): ?array
+    {
+        return $this->end_client_pays && filled($this->end_client_name) ? [
+            'name' => $this->end_client_name, 'email' => $this->end_client_email,
+            'tax_id' => $this->end_client_tax_id, 'address' => $this->end_client_address,
+        ] : null;
+    }
+
+    /** Pagados por el cliente final con la comisión del profesional sin liquidar. */
+    public function scopeCommissionPending(Builder $query): Builder
+    {
+        return $query->where('end_client_pays', true)->where('discount_percent', '>', 0)->whereNull('commission_settled_at')
+            ->whereIn('status', [OrderStatus::Paid, OrderStatus::Delivered, OrderStatus::Returned, OrderStatus::Closed]);
     }
 
     /** Material con descuento + transporte + montaje (el descuento solo se aplica al material). */
@@ -189,6 +217,10 @@ class Order extends Model
     /** Retención (IRPF) sobre la base imponible; la fianza no lleva retención. */
     public function withholdingAmount(): float
     {
+        if ($this->end_client_pays) {
+            return 0.0; // el cliente final es particular: sin retención
+        }
+
         return round($this->taxableBase() * $this->withholding_rate / 100, 2);
     }
 

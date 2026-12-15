@@ -130,6 +130,7 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
         Route::post('orders/{order}/status', [OrderController::class, 'transition'])->name('orders.transition');
         Route::post('orders/{order}/extend', [OrderController::class, 'extend'])->name('orders.extend');
         Route::patch('orders/{order}/logistics', [OrderController::class, 'logistics'])->name('orders.logistics');
+        Route::post('orders/{order}/commission', [OrderController::class, 'commission'])->name('orders.commission');
         Route::get('orders/{order}/expedition', [OrderController::class, 'expedition'])->name('orders.expedition');
         Route::get('orders/{order}/escaneo/{mode}', [ScanController::class, 'show'])->name('scan.show');
         Route::post('orders/{order}/escaneo/{mode}', [ScanController::class, 'scan'])->name('scan.scan');

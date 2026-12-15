@@ -91,6 +91,22 @@
         </table>
     </div>
 @endif
+@if ($commissions->isNotEmpty())
+    <div class="card table-wrap">
+        <h2 style="margin:0 0 4px">{{ $commissions->count() }} {{ $commissions->count() > 1 ? 'comisiones' : 'comisión' }} de profesionales por liquidar</h2>
+        <p class="muted" style="margin:0 0 8px;font-size:14px">Pedidos pagados por el cliente final: la comisión del profesional se liquida aparte.</p>
+        <table>
+            @foreach ($commissions as $o)
+                <tr>
+                    <td class="mono"><a href="{{ route('orders.show', $o) }}">{{ $o->number }}</a></td>
+                    <td class="grow">{{ $o->client->trade_name ?: $o->client->name }} <span class="muted">· {{ $o->end_client_name }}</span></td>
+                    <td class="num">{{ \App\Support\Money::eur($o->commissionAmount()) }}</td>
+                    <td class="actions" style="justify-content:flex-end"><a class="btn sm" href="{{ route('orders.show', $o) }}">Liquidar</a></td>
+                </tr>
+            @endforeach
+        </table>
+    </div>
+@endif
 @if ($pendingClients)
     <div class="flash ko"><b>{{ $pendingClients }}</b> cliente{{ $pendingClients > 1 ? 's' : '' }} de la web pendiente{{ $pendingClients > 1 ? 's' : '' }} de aprobar. <a href="{{ route('clients.index', ['pendientes' => 1]) }}">Revisar</a></div>
 @endif

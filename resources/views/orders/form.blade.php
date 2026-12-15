@@ -160,6 +160,18 @@
                 <label class="check" style="margin-top:-6px"><input type="checkbox" name="deposit_manual" value="1" id="f-deposit_manual" @checked(old('deposit_manual', $order->deposit_manual))> Fijar la fianza a mano</label>
             </div>
         </div>
+        <div class="field">
+            <label class="check"><input type="checkbox" name="end_client_pays" value="1" id="f-end_client_pays" @checked(old('end_client_pays', $order->end_client_pays))>
+                Paga el cliente final (los novios): proforma y factura a su nombre, a precio de tarifa y sin retención</label>
+            <div class="hint">Para pedidos de profesionales. La comisión no se descuenta del pedido: se liquida aparte al profesional.</div>
+        </div>
+        <div class="grid g2" id="end-client-fields" @unless (old('end_client_pays', $order->end_client_pays)) hidden @endunless>
+            @include('partials.field', ['name' => 'end_client_name', 'label' => 'Nombre del cliente final', 'value' => $order->end_client_name, 'attrs' => 'maxlength=150'])
+            @include('partials.field', ['name' => 'end_client_email', 'label' => 'Email', 'value' => $order->end_client_email, 'type' => 'email'])
+            @include('partials.field', ['name' => 'end_client_tax_id', 'label' => 'NIF / DNI', 'value' => $order->end_client_tax_id, 'attrs' => 'maxlength=20'])
+            @include('partials.field', ['name' => 'end_client_address', 'label' => 'Dirección', 'value' => $order->end_client_address, 'attrs' => 'maxlength=255'])
+        </div>
+        <script>document.getElementById('f-end_client_pays').addEventListener('change', e => document.getElementById('end-client-fields').hidden = !e.target.checked);</script>
         @include('partials.field', ['name' => 'notes', 'label' => 'Notas', 'value' => $order->notes, 'type' => 'textarea'])
         <dl class="props" id="summary">
             <dt>Material</dt><dd id="s-sub">—</dd>
@@ -204,7 +216,7 @@
         depInput.readOnly = !depManual;
         if (!depManual && !depositPaid) depInput.value = (Math.round(sub * depositPct) / 100).toFixed(2);
         document.getElementById('s-min').hidden = !(minMaterial > 0 && sub > 0 && sub < minMaterial);
-        const disc = sub * num(document.getElementById('f-discount_percent')) / 100;
+        const disc = document.getElementById('f-end_client_pays').checked ? 0 : sub * num(document.getElementById('f-discount_percent')) / 100;
         document.getElementById('s-sub').textContent = eur(sub - disc) + (disc ? ' (con ' + eur(disc) + ' de descuento)' : '');
         const assembly = num(document.getElementById('f-assembly_amount'));
         document.getElementById('s-tr').textContent = eur(num(trInput));

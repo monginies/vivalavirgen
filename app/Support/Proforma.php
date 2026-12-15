@@ -18,7 +18,8 @@ class Proforma
     {
         $order->loadMissing('client', 'lines.article.mainPhoto', 'lines.article.officePhoto', 'venue');
 
-        return self::render($order);
+        // Si paga el cliente final, la proforma va a su nombre y a tarifa
+        return $order->endClient() ? self::render(self::atListPrice($order), $order->endClient()) : self::render($order);
     }
 
     /**

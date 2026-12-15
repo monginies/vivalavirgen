@@ -9,7 +9,7 @@
         @if ($order->settlement_sent_at)<a class="btn sec" href="{{ route('portal.orders.settlement', $order->number) }}">Liquidación de la fianza (PDF)</a>@endif</div>
 </div>
 @if ($order->proforma_sent_at && auth('client')->user()->professionLabel())
-    @php($ec = session("end_client.{$order->id}", []))
+    @php($ec = ['name' => $order->end_client_name, 'email' => $order->end_client_email, 'tax_id' => $order->end_client_tax_id, 'address' => $order->end_client_address])
     <div class="card">
         <h2>Proforma para tu cliente</h2>
         <p class="muted" style="margin-top:0">Con los precios de tarifa, sin tu comisión. Aparece «Pedido gestionado por {{ auth('client')->user()->trade_name ?: auth('client')->user()->name }}» y tu cliente paga a Viva la Virgen con los datos de pago de la proforma.</p>
