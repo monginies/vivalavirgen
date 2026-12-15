@@ -10,6 +10,7 @@ use App\Services\Availability;
 use App\Support\Labels;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -50,8 +51,17 @@ class ArticleController extends Controller
             return redirect()->route('categories.create')->with('error', 'Crea primero una categoría.');
         }
 
+        // Duplicar: el formulario sale relleno con los datos de otro artículo (sin unidades ni referencia)
+        $source = $request->from ? Article::with('components', 'clients', 'photos')->find($request->from) : null;
+        if ($source) {
+            $article = $source->replicate(['reference', 'photo_path', 'office_photo_id']);
+            $article->name = $source->name.' (copia)';
+            $article->setRelation('components', $source->components)->setRelation('clients', $source->clients);
+        }
+
         return view('articles.form', [
-            'article' => new Article(['category_id' => $request->category, 'active' => true, 'is_bundle' => $request->boolean('bundle')]),
+            'article' => $article ?? new Article(['category_id' => $request->category, 'active' => true, 'is_bundle' => $request->boolean('bundle')]),
+            'copyFrom' => $source,
             'categories' => $categories,
             'componentOptions' => $this->componentOptions(),
             'clientOptions' => $this->clientOptions(),
@@ -69,6 +79,9 @@ class ArticleController extends Controller
 
             return $article;
         });
+        if ($request->boolean('copy_photos') && $source = Article::with('photos')->find($request->input('copy_from'))) {
+            $this->copyPhotos($source, $article);
+        }
         if ($request->hasFile('photos')) {
             try {
                 ArticlePhotoController::attach($article, $request->file('photos'));
@@ -81,6 +94,27 @@ class ArticleController extends Controller
         }
 
         return redirect()->route('articles.show', $article)->with('status', 'Artículo creado.');
+    }
+
+    /** Copia las fotos (archivos incluidos) de un artículo a otro, con la principal y la del backoffice. */
+    private function copyPhotos(Article $from, Article $to): void
+    {
+        $disk = Storage::disk('public');
+        foreach ($from->photos as $photo) {
+            $copy = ['position' => $photo->position];
+            foreach (['path', 'thumb_path'] as $field) {
+                $target = "articles/{$to->id}/".basename($photo->{$field});
+                if ($photo->{$field} && $disk->exists($photo->{$field}) && ($disk->exists($target) || $disk->copy($photo->{$field}, $target))) {
+                    $copy[$field] = $target;
+                }
+            }
+            if (isset($copy['path'])) {
+                $new = $to->photos()->create($copy + ['thumb_path' => $copy['path']]);
+                if ($from->office_photo_id === $photo->id) {
+                    $to->update(['office_photo_id' => $new->id]);
+                }
+            }
+        }
     }
 
     public function show(Article $article)

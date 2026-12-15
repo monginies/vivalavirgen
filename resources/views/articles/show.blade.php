@@ -12,6 +12,7 @@
         @unless ($article->active) · <span class="badge grey">Inactivo</span>@endunless</div></div>
     <div class="actions">
         @unless ($article->is_bundle)<a class="btn sec" href="{{ route('articles.labels', $article) }}">{{ $article->shared_qr ? 'Imprimir etiqueta QR' : 'Imprimir etiquetas QR' }}</a>@endunless
+        <a class="btn sec" href="{{ route('articles.create', ['from' => $article->id]) }}" title="Crear un artículo nuevo con estos datos">Duplicar</a>
         <a class="btn" href="{{ route('articles.edit', $article) }}">Editar</a>
     </div>
 </div>

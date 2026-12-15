@@ -30,6 +30,12 @@
         @include('partials.field', ['name' => 'rental_price', 'label' => 'Precio de alquiler (€, sin IVA)', 'value' => $article->rental_price ?? 0, 'type' => 'number', 'step' => '0.01', 'min' => 0, 'required' => true])
         @include('partials.field', ['name' => 'replacement_price', 'label' => 'Coste de reposición por unidad (€)', 'value' => $article->replacement_price ?? 0, 'type' => 'number', 'step' => '0.01', 'min' => 0, 'required' => true])
     </div>
+    @if (! empty($copyFrom))
+        <input type="hidden" name="copy_from" value="{{ $copyFrom->id }}">
+        <div class="flash ok">Duplicando <b>{{ $copyFrom->reference }} · {{ $copyFrom->name }}</b>: revisa el nombre y lo que cambie. Las unidades y la referencia son nuevas.
+            @if ($copyFrom->photos->isNotEmpty())<label class="check" style="margin-top:8px"><input type="checkbox" name="copy_photos" value="1" @checked(old('copy_photos', true))> Copiar también sus {{ $copyFrom->photos->count() }} {{ $copyFrom->photos->count() === 1 ? 'foto' : 'fotos' }}</label>@endif
+        </div>
+    @endif
     @include('articles._photos', ['embedded' => true])
     @include('articles._units-field')
     @include('partials.field', ['name' => 'notes', 'label' => 'Notas internas', 'value' => $article->notes, 'type' => 'textarea'])
@@ -93,7 +99,7 @@
     </div>
     @php
         $isExclusive = (bool) old('exclusive', $article->exclusive);
-        $chosen = collect(old('clients', $article->exists ? $article->clients->pluck('id')->all() : []))->map(fn ($v) => (int) $v)->all();
+        $chosen = collect(old('clients', $article->exists || $article->relationLoaded('clients') ? $article->clients->pluck('id')->all() : []))->map(fn ($v) => (int) $v)->all();
     @endphp
     <div class="field">
         <label class="check"><input type="hidden" name="exclusive" value="0"><input type="checkbox" name="exclusive" value="1" id="f-exclusive" @checked($isExclusive)> Alquiler exclusivo</label>
