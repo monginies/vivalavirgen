@@ -156,7 +156,7 @@
     const search = document.getElementById('part-search'), results = document.getElementById('part-results');
     const norm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const options = [...tbody.rows[0].querySelector('select').options].filter(o => o.value)
-        .map(o => ({id: o.value, text: o.textContent.trim(), cat: o.parentElement.label || '', key: norm(o.textContent + ' ' + (o.parentElement.label || ''))}));
+        .map(o => ({id: o.value, text: o.textContent.trim(), cat: o.parentElement.label || '', name: norm(o.textContent), key: norm(o.textContent + ' ' + (o.parentElement.label || ''))}));
     let found = [], active = -1;
     const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
     const paint = () => {
@@ -169,7 +169,9 @@
     search.addEventListener('input', () => {
         const words = norm(search.value).split(/\s+/).filter(Boolean);
         if (!words.length) return close();
-        found = options.filter(o => words.every(w => o.key.includes(w))).slice(0, 15);
+        // Primero los que empiezan por lo escrito, luego los que lo contienen en el nombre o la referencia y al final los que solo coinciden por la categoría
+        const score = o => !words.every(w => o.name.includes(w)) ? 2 : (o.name.split(' · ').pop().startsWith(words[0]) || o.name.startsWith(words[0]) ? 0 : 1);
+        found = options.filter(o => words.every(w => o.key.includes(w))).sort((a, b) => score(a) - score(b)).slice(0, 15);
         active = found.length ? 0 : -1;
         paint();
     });
