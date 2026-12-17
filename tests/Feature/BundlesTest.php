@@ -182,4 +182,10 @@ class BundlesTest extends TestCase
         $this->get(route('portal.article', $this->salon->reference))->assertOk()
             ->assertSee('Incluye')->assertSee('Butaca esparto');
     }
+
+    public function test_bundle_form_has_part_search(): void
+    {
+        $this->actingAs($this->user)->get(route('articles.edit', $this->salon))->assertOk()
+            ->assertSee('id="part-search"', false)->assertSee('Buscar artículo para añadir');
+    }
 }

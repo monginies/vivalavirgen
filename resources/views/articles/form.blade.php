@@ -69,7 +69,11 @@
             @if ($article->exists && ! $article->shared_qr && $article->units()->exists()) Si lo marcas, las etiquetas que ya tengan sus unidades dejan de hacer falta.@endif</div>
     </div>
     <div class="field" id="bundle-parts" @if (! $isBundle) hidden @endif>
-        <label>Piezas del combinado</label>
+        <label for="part-search">Piezas del combinado</label>
+        <div style="position:relative;max-width:520px;margin-bottom:10px">
+            <input type="search" id="part-search" placeholder="Buscar artículo para añadir (nombre o referencia)…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="part-results">
+            <ul id="part-results" role="listbox" hidden style="position:absolute;left:0;right:0;top:100%;z-index:20;margin:4px 0 0;padding:4px;list-style:none;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0002;max-height:320px;overflow:auto"></ul>
+        </div>
         @error('components')<div class="err">{{ $message }}</div>@enderror
         @foreach (collect($errors->get('components.*'))->flatten() as $m)<div class="err">{{ $m }}</div>@endforeach
         <table id="parts">
@@ -148,6 +152,50 @@
         next++;
         tbody.appendChild(tr);
     });
+    // Buscador: escribe parte del nombre o la referencia y elige; se añade como pieza (o suma 1 si ya estaba)
+    const search = document.getElementById('part-search'), results = document.getElementById('part-results');
+    const norm = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const options = [...tbody.rows[0].querySelector('select').options].filter(o => o.value)
+        .map(o => ({id: o.value, text: o.textContent.trim(), cat: o.parentElement.label || '', key: norm(o.textContent + ' ' + (o.parentElement.label || ''))}));
+    let found = [], active = -1;
+    const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const paint = () => {
+        results.innerHTML = found.length
+            ? found.map((o, i) => '<li role="option" data-i="' + i + '" style="padding:8px 10px;border-radius:6px;cursor:pointer;' + (i === active ? 'background:var(--bg)' : '') + '">' + esc(o.text) + ' <span class="muted" style="font-size:12px">· ' + esc(o.cat) + '</span></li>').join('')
+            : '<li class="muted" style="padding:8px 10px">No hay ningún artículo con ese nombre.</li>';
+        results.hidden = false; search.setAttribute('aria-expanded', 'true');
+    };
+    const close = () => { results.hidden = true; search.setAttribute('aria-expanded', 'false'); active = -1; };
+    search.addEventListener('input', () => {
+        const words = norm(search.value).split(/\s+/).filter(Boolean);
+        if (!words.length) return close();
+        found = options.filter(o => words.every(w => o.key.includes(w))).slice(0, 15);
+        active = found.length ? 0 : -1;
+        paint();
+    });
+    const pick = o => {
+        const rows = [...tbody.rows];
+        const same = rows.find(tr => tr.querySelector('select').value === o.id);
+        if (same) {
+            const q = same.querySelector('input'); q.value = (parseInt(q.value, 10) || 0) + 1;
+        } else {
+            let tr = rows.find(tr => !tr.querySelector('select').value);
+            if (!tr) { document.getElementById('add-part').click(); tr = tbody.rows[tbody.rows.length - 1]; }
+            tr.querySelector('select').value = o.id; tr.querySelector('input').value = 1;
+        }
+        const row = same || [...tbody.rows].find(tr => tr.querySelector('select').value === o.id);
+        row.style.transition = 'background .8s'; row.style.background = '#e9ecd9'; setTimeout(() => row.style.background = '', 900);
+        search.value = ''; close(); search.focus();
+    };
+    results.addEventListener('mousedown', e => { const li = e.target.closest('li[data-i]'); if (li) { e.preventDefault(); pick(found[li.dataset.i]); } });
+    search.addEventListener('keydown', e => {
+        if (e.key === 'Enter') e.preventDefault(); // Enter en el buscador nunca envía el formulario
+        if (results.hidden || !found.length) return;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); active = (active + (e.key === 'ArrowDown' ? 1 : found.length - 1)) % found.length; paint(); }
+        else if (e.key === 'Enter') { if (active >= 0) pick(found[active]); }
+        else if (e.key === 'Escape') close();
+    });
+    search.addEventListener('blur', () => setTimeout(close, 150));
     tbody.addEventListener('click', e => {
         if (!e.target.classList.contains('p-del')) return;
         if (tbody.rows.length > 1) e.target.closest('tr').remove();
