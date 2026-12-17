@@ -42,4 +42,17 @@ class ArticlesListTest extends TestCase
         $this->actingAs($user)->get(route('orders.create'))->assertOk(); // la ficha nueva no rompe el recuerdo
         $this->assertStringContainsString('page=2', session('orders.list'));
     }
+
+    public function test_filter_articles_without_location(): void
+    {
+        $user = User::factory()->create(['is_superadmin' => true]);
+        $cat = Category::create(['name' => 'Mesas', 'code' => 'MES']);
+        foreach ([['MES-0001', 'Mesa ubicada', 'H3-2', false], ['MES-0002', 'Mesa sin sitio', null, false], ['MES-0003', 'Mesa vacía', '', false], ['MES-0004', 'Lote combinado', null, true]] as [$ref, $name, $loc, $bundle]) {
+            Article::create(['category_id' => $cat->id, 'reference' => $ref, 'name' => $name, 'location' => $loc, 'is_bundle' => $bundle, 'rental_price' => 1, 'replacement_price' => 1, 'active' => true]);
+        }
+
+        $this->actingAs($user)->get(route('articles.index', ['no_location' => 1]))->assertOk()
+            ->assertSee('Mesa sin sitio')->assertSee('Mesa vacía')->assertSee('Quedan 2 artículos sin localizador')
+            ->assertDontSee('Mesa ubicada')->assertDontSee('Lote combinado');
+    }
 }

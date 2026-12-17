@@ -10,8 +10,10 @@
             <option value="{{ $c->id }}" @selected(request('category') == $c->id)>{{ $c->name }}</option>
         @endforeach
     </select>
+    <label class="check" style="align-self:center"><input type="checkbox" name="no_location" value="1" @checked(request()->boolean('no_location')) onchange="this.form.submit()"> Sin localizador</label>
     <button class="btn sec">Filtrar</button>
 </form>
+@if (request()->boolean('no_location'))<p class="muted" style="margin:-6px 0 12px">{{ $articles->total() === 1 ? 'Queda 1 artículo' : 'Quedan '.$articles->total().' artículos' }} sin localizador{{ request('category') || request('q') ? ' con este filtro' : '' }}.</p>@endif
 <div class="card table-wrap">
     <table>
         <thead><tr><th></th><th class="hide-sm">Referencia</th><th>Nombre</th><th class="hide-sm">Categoría</th><th class="num">Precio alquiler</th><th class="num">Disponibles / total</th><th></th></tr></thead>

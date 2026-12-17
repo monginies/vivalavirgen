@@ -31,6 +31,9 @@ class ArticleController extends Controller
                 ->orWhere('reference', 'like', "%{$term}%")
                 ->orWhere('location', 'like', "%{$term}%")))
             ->when($request->category, fn ($q, $id) => $q->where('category_id', $id))
+            // Para el repaso del almacén: artículos sueltos aún sin localizador (los combinados no lo necesitan)
+            ->when($request->boolean('no_location'), fn ($q) => $q->where('is_bundle', false)
+                ->where(fn ($q) => $q->whereNull('location')->orWhere('location', '')))
             ->orderBy('reference')
             ->paginate(25)
             ->withQueryString();
