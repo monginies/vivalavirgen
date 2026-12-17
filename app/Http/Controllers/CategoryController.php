@@ -77,6 +77,7 @@ class CategoryController extends Controller
         ]);
         $data['sort'] = (int) ($data['sort'] ?? 0);
         $data['visible'] = $request->boolean('visible');
+        $data['featured'] = $request->boolean('featured');
         unset($data['cover']);
         $data['code'] = strtoupper($data['code']);
 

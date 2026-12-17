@@ -22,6 +22,8 @@
     </div>
     <div class="field"><label class="check"><input type="hidden" name="visible" value="0"><input type="checkbox" name="visible" value="1" @checked(old('visible', $category->exists ? $category->visible : true))> Mostrar en la web</label>
         <div class="hint">Sale en la web aunque todavía no tenga artículos. Desmárcala para ocultarla (por ejemplo, la de pruebas).</div></div>
+    <div class="field"><label class="check"><input type="hidden" name="featured" value="0"><input type="checkbox" name="featured" value="1" @checked(old('featured', $category->featured))> Destacar en la web</label>
+        <div class="hint">En la portada sale como un banner a todo el ancho, con su foto de portada y su descripción, en el sitio que le toque por su orden (con orden 0, el primero). Para quitarlo, desmárcala.</div></div>
     @include('partials.field', ['name' => 'sort', 'label' => 'Orden en la web', 'value' => $category->sort ?? 0, 'type' => 'number', 'step' => 1, 'min' => 0, 'hint' => 'Las de número más bajo salen primero.'])
     <div class="actions">
         <button class="btn">Guardar</button>

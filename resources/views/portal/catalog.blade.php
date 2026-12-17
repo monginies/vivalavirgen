@@ -13,6 +13,18 @@
 <div class="pt-collections" id="colecciones">
     @forelse ($categories as $c)
         @php($cover = $c->coverUrl())
+        @if ($c->featured)
+        {{-- Destacada: banner a todo el ancho con su descripción --}}
+        <a class="pt-coll pt-banner" href="{{ route('portal.collection', $c->slug()) }}">
+            <span class="pt-coll-img">@if ($cover)<img src="{{ $cover }}" alt="" loading="{{ $loop->index < 3 ? 'eager' : 'lazy' }}">@endif</span>
+            <span class="pt-banner-in">
+                <span class="pt-coll-name">{{ $c->name }}</span>
+                @if ($c->description)<span class="pt-banner-desc">{{ Str::limit($c->description, 220) }}</span>@endif
+                <span class="pt-banner-cta">{{ $c->articles_count ? 'Ver la colección ('.$c->articles_count.') →' : 'Próximamente' }}</span>
+            </span>
+        </a>
+        @continue
+        @endif
         <a class="pt-coll" href="{{ route('portal.collection', $c->slug()) }}">
             <span class="pt-coll-img">@if ($cover)<img src="{{ $cover }}" alt="" loading="{{ $loop->index < 2 ? 'eager' : 'lazy' }}">@endif</span>
             <span class="pt-coll-foot"><span class="pt-coll-name">{{ $c->name }}</span><span class="pt-coll-cta">{{ $c->articles_count ? $c->articles_count.' '.($c->articles_count == 1 ? 'artículo' : 'artículos').' ↗' : 'Próximamente' }}</span></span>

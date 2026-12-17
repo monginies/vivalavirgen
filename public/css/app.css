@@ -465,3 +465,13 @@ select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;paddi
   .topbar .brand{position:absolute;left:50%;top:8px;transform:translateX(-50%)}
   .topbar .who{min-height:44px}
 }
+
+/* Colección destacada: banner a todo el ancho en la portada (Categorías → «Destacar en la web») */
+.pt-coll.pt-banner{grid-column:1/-1;aspect-ratio:auto;min-height:clamp(320px,38vw,540px);padding:48px max(28px,calc((100% - 1120px)/2));justify-content:center}
+.pt-coll.pt-banner::after{inset:0;background:linear-gradient(90deg,#0c0e0cc7 0%,#0c0e0c8c 45%,#0c0e0c26 100%)}
+.pt-banner-in{display:flex;flex-direction:column;align-items:flex-start;gap:16px;max-width:560px}
+.pt-coll.pt-banner .pt-coll-name{font-size:clamp(40px,6vw,84px);line-height:1}
+.pt-banner-desc{font-size:clamp(15px,1.4vw,18px);line-height:1.5;opacity:.95}
+.pt-banner-cta{margin-top:6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;border:1px solid #fffc;border-radius:999px;padding:11px 20px;transition:background .2s,color .2s}
+.pt-coll.pt-banner:hover .pt-banner-cta{background:#fff;color:var(--ink)}
+@media (max-width:560px){.pt-coll.pt-banner{min-height:440px;padding:28px 22px;justify-content:flex-end}.pt-coll.pt-banner::after{background:linear-gradient(180deg,#0c0e0c1a 0%,#0c0e0cd9 75%)}}

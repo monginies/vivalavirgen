@@ -9,7 +9,7 @@ use Illuminate\Support\Str;
 
 class Category extends Model
 {
-    protected $fillable = ['name', 'code', 'description', 'cover_path', 'sort', 'visible'];
+    protected $fillable = ['name', 'code', 'description', 'cover_path', 'sort', 'visible', 'featured'];
 
     public function articles(): HasMany
     {
@@ -18,7 +18,7 @@ class Category extends Model
 
     protected function casts(): array
     {
-        return ['visible' => 'boolean'];
+        return ['visible' => 'boolean', 'featured' => 'boolean'];
     }
 
     /** Categorías que se muestran en la web (tengan o no artículos todavía). */
