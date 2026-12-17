@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\UnitStatus;
 use App\Services\Availability;
+use App\Support\Expedition;
 use App\Support\Qr;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -236,5 +237,56 @@ class Article extends Model
     public function backofficePhotoUrl(): ?string
     {
         return $this->backofficePhoto()?->thumbUrl();
+    }
+
+    /**
+     * ¿Alguno de sus localizadores (separados por comas) está en $term? «H» = toda la cara H,
+     * «H3» = el hueco 3 de la H (no el H30), «H3-2» = esa balda. Sin distinguir mayúsculas ni espacios.
+     */
+    public static function locationMatches(?string $location, string $term): bool
+    {
+        $term = strtoupper(preg_replace('/\s+/', '', $term));
+        if ($term === '' || ! $location) {
+            return false;
+        }
+        foreach (explode(',', $location) as $part) {
+            $part = strtoupper(preg_replace('/\s+/', '', $part));
+            if (! str_starts_with($part, $term)) {
+                continue;
+            }
+            $next = substr($part, strlen($term), 1);
+            // Que no corte un número o una letra por la mitad: «H3» no vale para «H30-1»
+            if ($next === '' || ! (ctype_digit(substr($term, -1)) ? ctype_digit($next) : ctype_alpha($next))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Ordena por el primer localizador en el orden del almacén (H2-1, H3-1… H10-1). */
+    public static function sortByLocation(Collection $articles): Collection
+    {
+        return $articles->sort(fn ($a, $b) => Expedition::compareLocation($a->location, $b->location) ?: strcmp($a->reference, $b->reference))->values();
+    }
+
+    /** Caras y huecos que existen (H, H3…), para sugerirlos en el filtro. */
+    public static function locationPrefixes(): array
+    {
+        $prefixes = [];
+        foreach (static::whereNotNull('location')->where('location', '<>', '')->pluck('location') as $location) {
+            foreach (explode(',', $location) as $part) {
+                if (preg_match('/^\s*([A-Za-z]+)(\d+)?/', $part, $m)) {
+                    $prefixes[] = strtoupper($m[1]);
+                    if (isset($m[2])) {
+                        $prefixes[] = strtoupper($m[1]).$m[2];
+                    }
+                }
+            }
+        }
+        $prefixes = array_unique($prefixes);
+        natcasesort($prefixes);
+
+        return array_values($prefixes);
     }
 }

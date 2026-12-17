@@ -9,8 +9,11 @@ use App\Models\Client;
 use App\Services\Availability;
 use App\Support\Labels;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -20,7 +23,7 @@ class ArticleController extends Controller
     {
         // Para volver a la misma página, búsqueda y categoría al salir de una ficha
         session(['articles.list' => $request->fullUrl()]);
-        $articles = Article::query()
+        $query = Article::query()
             ->with(['category', 'mainPhoto', 'officePhoto'])
             ->withCount([
                 'units',
@@ -33,10 +36,18 @@ class ArticleController extends Controller
             ->when($request->category, fn ($q, $id) => $q->where('category_id', $id))
             // Para el repaso del almacén: artículos sueltos aún sin localizador (los combinados no lo necesitan)
             ->when($request->boolean('no_location'), fn ($q) => $q->where('is_bundle', false)
-                ->where(fn ($q) => $q->whereNull('location')->orWhere('location', '')))
-            ->orderBy('reference')
-            ->paginate(25)
-            ->withQueryString();
+                ->where(fn ($q) => $q->whereNull('location')->orWhere('location', '')));
+
+        if ($loc = trim((string) $request->loc)) {
+            // Por localizador: en el orden del almacén (H3-1, H3-2… H10-1), no por referencia
+            $all = Article::sortByLocation($query->whereNotNull('location')->get()
+                ->filter(fn (Article $a) => Article::locationMatches($a->location, $loc)));
+            $page = Paginator::resolveCurrentPage();
+            $articles = (new LengthAwarePaginator($all->forPage($page, 25)->values(), $all->count(), 25, $page, ['path' => $request->url()]))
+                ->withQueryString();
+        } else {
+            $articles = $query->orderBy('reference')->paginate(25)->withQueryString();
+        }
 
         $bundleIds = $articles->getCollection()->where('is_bundle', true)->pluck('id')->all();
 
@@ -44,7 +55,23 @@ class ArticleController extends Controller
             'articles' => $articles,
             'bundleCapacity' => $bundleIds ? Availability::forArticles($bundleIds, today(), today()) : collect(),
             'categories' => Category::orderBy('name')->get(),
+            'locationOptions' => Article::locationPrefixes(),
         ]);
+    }
+
+    /** Todas las etiquetas QR de un localizador (H, H3 o H3-2) en un solo PDF para la Brother, en el orden del almacén. */
+    public function locationLabelsPdf(Request $request)
+    {
+        $loc = trim((string) $request->loc);
+        abort_if($loc === '', 404);
+        $articles = Article::sortByLocation(Article::where('is_bundle', false)->whereNotNull('location')->with('units')->get()
+            ->filter(fn (Article $a) => Article::locationMatches($a->location, $loc)));
+        // Un solo QR: una etiqueta por artículo; si no, una por unidad (sin las de baja ni las vendidas)
+        $things = $articles->flatMap(fn (Article $a) => $a->shared_qr ? [$a]
+            : $a->units->reject(fn ($u) => in_array($u->status, [UnitStatus::Retired, UnitStatus::Sold], true))->sortBy('code')->each->setRelation('article', $a)->values());
+        abort_if($things->isEmpty(), 404, 'No hay etiquetas en ese localizador.');
+
+        return Labels::pdf($things)->stream('Etiquetas-'.Str::slug($loc).'.pdf');
     }
 
     public function create(Request $request)

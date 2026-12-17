@@ -10,9 +10,17 @@
             <option value="{{ $c->id }}" @selected(request('category') == $c->id)>{{ $c->name }}</option>
         @endforeach
     </select>
+    <input type="search" name="loc" value="{{ request('loc') }}" placeholder="Localizador (H, H3, H3-2)" list="loc-options" style="max-width:220px">
+    <datalist id="loc-options">@foreach ($locationOptions as $o)<option value="{{ $o }}">@endforeach</datalist>
     <label class="check" style="align-self:center"><input type="checkbox" name="no_location" value="1" @checked(request()->boolean('no_location')) onchange="this.form.submit()"> Sin localizador</label>
     <button class="btn sec">Filtrar</button>
 </form>
+@if (filled(request('loc')) && ! request()->boolean('no_location'))
+    <div class="card" style="display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px">
+        <span>Localizador <span class="badge mono" style="background:#000;color:#fff">{{ strtoupper(request('loc')) }}</span>: {{ $articles->total() === 1 ? '1 artículo' : $articles->total().' artículos' }}, en el orden del almacén.</span>
+        @if ($articles->total())<a class="btn" href="{{ route('articles.location-labels', ['loc' => request('loc')]) }}" target="_blank">Imprimir todas sus etiquetas QR (Brother 62 mm)</a>@endif
+    </div>
+@endif
 @if (request()->boolean('no_location'))<p class="muted" style="margin:-6px 0 12px">{{ $articles->total() === 1 ? 'Queda 1 artículo' : 'Quedan '.$articles->total().' artículos' }} sin localizador{{ request('category') || request('q') ? ' con este filtro' : '' }}.</p>@endif
 <div class="card table-wrap">
     <table>

@@ -100,6 +100,7 @@ Route::prefix('app')->middleware(NoIndex::class)->group(function () {
 
         Route::resource('categories', CategoryController::class)->except('show');
 
+        Route::get('articles/location-labels.pdf', [ArticleController::class, 'locationLabelsPdf'])->name('articles.location-labels');
         Route::resource('articles', ArticleController::class);
         Route::post('articles/{article}/units', [ArticleController::class, 'addUnits'])->name('articles.units.store');
         Route::post('articles/{article}/units/remove', [ArticleController::class, 'removeUnits'])->name('articles.units.remove');
