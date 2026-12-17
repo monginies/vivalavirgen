@@ -182,4 +182,17 @@ class BundlesTest extends TestCase
         $this->get(route('portal.article', $this->salon->reference))->assertOk()
             ->assertSee('Incluye')->assertSee('Butaca esparto');
     }
+
+    public function test_parts_price_sum_is_shown_only_in_backoffice(): void
+    {
+        $this->actingAs($this->user)->get(route('articles.show', $this->salon))->assertOk()
+            ->assertSee('Suma orientativa de las piezas sueltas')->assertSee('331,00 €')
+            ->assertSee('156,00 €')->assertSee('Sale 31,00 € (9 %) más barato');
+        $this->actingAs($this->user)->get(route('articles.edit', $this->salon))->assertOk()
+            ->assertSee('data-price="78.00"', false)->assertSee('id="parts-sum"', false);
+
+        auth()->logout();
+        $this->get(route('portal.article', $this->salon->reference))->assertOk()
+            ->assertDontSee('Suma orientativa')->assertDontSee('331,00');
+    }
 }

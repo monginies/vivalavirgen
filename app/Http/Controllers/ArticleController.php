@@ -345,6 +345,6 @@ class ArticleController extends Controller
             ->when($article, fn ($q) => $q->whereKeyNot($article->id))
             ->with('category')
             ->orderBy('reference')
-            ->get(['id', 'reference', 'name', 'category_id', 'active']);
+            ->get(['id', 'reference', 'name', 'category_id', 'active', 'rental_price']);
     }
 }

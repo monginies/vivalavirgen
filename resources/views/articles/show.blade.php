@@ -39,21 +39,36 @@
         <h2>Piezas</h2>
         @php($sum = $article->components->sum(fn ($c) => $c->rental_price * $c->pivot->quantity))
         <table>
-            <thead><tr><th>Artículo</th><th class="num">Por combinado</th><th class="num">Libres hoy</th></tr></thead>
+            <thead><tr><th>Artículo</th><th class="num">Por combinado</th><th class="num">Precio ud.</th><th class="num">Subtotal</th><th class="num">Libres hoy</th></tr></thead>
             <tbody>
             @forelse ($article->components as $c)
                 <tr>
                     <td><span class="mono">{{ $c->reference }}</span> <a href="{{ route('articles.show', $c) }}">{{ $c->name }}</a>@if ($c->trashed()) <span class="badge grey">Eliminado</span>@elseif (! $c->active) <span class="badge grey">Inactivo</span>@endif</td>
                     <td class="num">{{ $c->pivot->quantity }}</td>
+                    <td class="num" data-label="Precio ud.">{{ number_format($c->rental_price, 2, ',', '.') }} €</td>
+                    <td class="num" data-label="Subtotal">{{ number_format($c->rental_price * $c->pivot->quantity, 2, ',', '.') }} €</td>
                     <td class="num">{{ max(0, $today[$c->id]['available'] ?? 0) }} / {{ $today[$c->id]['capacity'] ?? 0 }}</td>
                 </tr>
             @empty
-                <tr><td colspan="3" class="empty">Aún no tiene piezas. <a href="{{ route('articles.edit', $article) }}">Añádelas</a> para poder alquilarlo.</td></tr>
+                <tr><td colspan="5" class="empty">Aún no tiene piezas. <a href="{{ route('articles.edit', $article) }}">Añádelas</a> para poder alquilarlo.</td></tr>
             @endforelse
             </tbody>
+            @if ($article->components->isNotEmpty())
+            <tfoot><tr><th colspan="3">Suma orientativa de las piezas sueltas</th><th class="num">{{ number_format($sum, 2, ',', '.') }} €</th><th></th></tr></tfoot>
+            @endif
         </table>
-        <p class="muted" style="margin-top:12px">Se pueden montar hoy: <b>{{ max(0, $today[$article->id]['available'] ?? 0) }}</b>
-            @if ($article->components->isNotEmpty()) · Suma de las piezas sueltas: {{ number_format($sum, 2, ',', '.') }} € (precio del combinado: {{ number_format($article->rental_price, 2, ',', '.') }} €)@endif</p>
+        @if ($article->components->isNotEmpty())
+            @php($diff = $article->rental_price - $sum)
+            <p style="margin-top:12px">Precio del combinado: <b>{{ number_format($article->rental_price, 2, ',', '.') }} €</b>
+                @if ($sum > 0 && abs($diff) >= 0.01)
+                    · <span class="muted">{{ $diff < 0 ? 'Sale' : 'Cuesta' }} {{ number_format(abs($diff), 2, ',', '.') }} € ({{ number_format(abs($diff) / $sum * 100, 0, ',', '.') }} %) {{ $diff < 0 ? 'más barato' : 'más' }} que las piezas por separado</span>
+                @elseif ($sum > 0)
+                    · <span class="muted">igual que las piezas por separado</span>
+                @endif
+            </p>
+            <p class="muted" style="font-size:13px">Solo informativo, para el equipo: no se muestra en la web ni a los clientes.</p>
+        @endif
+        <p class="muted" style="margin-top:8px">Se pueden montar hoy: <b>{{ max(0, $today[$article->id]['available'] ?? 0) }}</b></p>
     </div>
     @else
     <div class="card">
