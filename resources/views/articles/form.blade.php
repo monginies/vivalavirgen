@@ -83,7 +83,7 @@
                             @foreach ($componentOptions->groupBy(fn ($a) => $a->category->name) as $cat => $group)
                                 <optgroup label="{{ $cat }}">
                                 @foreach ($group as $a)
-                                    <option value="{{ $a->id }}" data-price="{{ $a->rental_price }}" @selected($row['article_id'] == $a->id)>{{ $a->reference }} · {{ $a->name }}@unless ($a->active) (inactivo)@endunless</option>
+                                    <option value="{{ $a->id }}" @selected($row['article_id'] == $a->id)>{{ $a->reference }} · {{ $a->name }}@unless ($a->active) (inactivo)@endunless</option>
                                 @endforeach
                                 </optgroup>
                             @endforeach
@@ -96,7 +96,6 @@
             </tbody>
         </table>
         <div class="actions" style="margin-top:8px"><button type="button" class="btn sec sm" id="add-part">+ Añadir pieza</button></div>
-        <div class="hint" id="parts-sum" style="margin-top:8px"></div>
     </div>
     @php
         $isExclusive = (bool) old('exclusive', $article->exclusive);
@@ -153,29 +152,7 @@
         if (!e.target.classList.contains('p-del')) return;
         if (tbody.rows.length > 1) e.target.closest('tr').remove();
         else e.target.closest('tr').querySelectorAll('select,input').forEach(el => el.value = el.tagName === 'INPUT' ? 1 : '');
-        partsSum();
     });
-    // Suma orientativa de las piezas a precio suelto (solo para el equipo)
-    const eur = n => n.toLocaleString('es-ES', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' €';
-    const price = document.querySelector('[name=rental_price]');
-    const partsSum = () => {
-        let sum = 0, any = false;
-        [...tbody.rows].forEach(tr => {
-            const opt = tr.querySelector('select').selectedOptions[0];
-            if (!opt || !opt.value) return;
-            any = true;
-            sum += parseFloat(opt.dataset.price || 0) * (parseInt(tr.querySelector('input').value, 10) || 0);
-        });
-        const own = parseFloat(price.value || 0);
-        document.getElementById('parts-sum').innerHTML = any
-            ? 'Suma orientativa de las piezas sueltas: <b>' + eur(sum) + '</b>' + (sum > 0 && Math.abs(own - sum) >= 0.01
-                ? ' · el precio del combinado (' + eur(own) + ') es ' + eur(Math.abs(own - sum)) + ' ' + (own < sum ? 'menos' : 'más') : '')
-                + '. Solo informativo: no sale en la web.'
-            : '';
-    };
-    tbody.addEventListener('change', partsSum); tbody.addEventListener('input', partsSum); price.addEventListener('input', partsSum);
-    document.getElementById('add-part').addEventListener('click', partsSum);
-    partsSum();
 })();
 </script>
 @if ($article->exists)
