@@ -349,4 +349,14 @@ class PortalTest extends TestCase
         $this->actingAs($staff)->post(route('clients.store'), ['type' => 'individual', 'name' => 'Duplicado', 'email' => 'lucia@example.com'])
             ->assertSessionHasErrors('email');
     }
+
+    public function test_hero_title_can_be_left_empty(): void
+    {
+        $this->get(route('portal.home'))->assertSee('Momentos que se quedan');
+        $admin = User::factory()->create(['is_superadmin' => true]);
+        $form = collect(Setting::DEFINITIONS)->reject(fn ($d) => $d['type'] === 'image')->map(fn ($d, $k) => Setting::get($k))->all();
+        $this->actingAs($admin)->put(route('settings.update'), ['hero_title' => ''] + $form)->assertSessionHasNoErrors();
+        Setting::flushCache();
+        $this->get(route('portal.home'))->assertOk()->assertDontSee('Momentos que se quedan')->assertSee('no-title', false);
+    }
 }

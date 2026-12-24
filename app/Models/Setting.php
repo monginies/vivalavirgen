@@ -46,7 +46,7 @@ class Setting extends Model
         'company_bizum' => ['label' => 'Proforma: Bizum', 'unit' => null, 'default' => null, 'type' => 'text', 'hint' => 'Teléfono para pagar por Bizum. Si lo dejas vacío, no se muestra.'],
         'proforma_terms' => ['label' => 'Proforma: condiciones generales', 'unit' => null, 'type' => 'textarea', 'hint' => 'Van en una página aparte de la proforma, seguidas de la aceptación y firma del cliente. Los datos de pago no hace falta escribirlos aquí: salen del IBAN, banco y Bizum.',
             'default' => "El material queda reservado hasta la fecha de validez indicada. El pedido se confirma con el pago.\nLa fianza se devuelve tras revisar el material a su regreso. Las piezas dañadas o no devueltas se facturan a su precio de reposición.\n[Texto provisional: revisar condiciones de pago y cancelación]"],
-        'hero_title' => ['label' => 'Web: frase de portada', 'unit' => null, 'default' => 'Momentos que se quedan', 'type' => 'text', 'hint' => 'Texto grande sobre la foto de la portada.'],
+        'hero_title' => ['label' => 'Web: frase de portada', 'unit' => null, 'default' => 'Momentos que se quedan', 'type' => 'text', 'allow_empty' => true, 'hint' => 'Texto grande sobre la foto de la portada. Déjalo vacío para que solo se vea la foto.'],
         'hero_image' => ['label' => 'Web: foto de portada', 'unit' => null, 'default' => null, 'type' => 'image',
             'hint' => 'Foto horizontal de un montaje, lo más grande posible (se reduce a 2400 px).'],
         'notify_email' => ['label' => 'Email para avisos de la web', 'unit' => null, 'default' => 'gestion@vivalavirgen.net', 'type' => 'text',

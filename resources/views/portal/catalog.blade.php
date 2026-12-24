@@ -2,10 +2,11 @@
 @push('jsonld'){!! \App\Support\JsonLd::script(\App\Support\JsonLd::business()) !!}@endpush
 @section('full')
 @php($heroImg = \App\Models\Setting::get('hero_image'))
-<section class="pt-hero @if ($heroImg) has-img @endif" @if ($heroImg) style="background-image:url('{{ asset('storage/'.$heroImg) }}')" @endif>
+@php($heroTitle = \App\Models\Setting::get('hero_title'))
+<section class="pt-hero @if ($heroImg) has-img @endif @unless (filled($heroTitle)) no-title @endunless" @if ($heroImg) style="background-image:url('{{ asset('storage/'.$heroImg) }}')" @endif>
     <div class="pt-hero-in">
         <div class="pt-kicker light">Viva la Virgen · Alquiler y decoración mediterránea</div>
-        <h1>{{ \App\Models\Setting::get('hero_title') }}</h1>
+        @if (filled($heroTitle))<h1>{{ $heroTitle }}</h1>@else<h1 class="sr-only">Viva la Virgen</h1>@endif
         <a class="pt-hero-link" href="#colecciones">Descubre nuestras colecciones ↓</a>
     </div>
 </section>

@@ -39,7 +39,8 @@ class SettingController extends Controller
                 continue;
             }
             if (array_key_exists($key, $data)) {
-                Setting::put($key, $data[$key] === null ? null : (string) $data[$key]);
+                // Vacío = sin valor por defecto, para los que se pueden dejar en blanco (la frase de portada)
+                Setting::put($key, $data[$key] === null ? (empty($d['allow_empty']) ? null : '') : (string) $data[$key]);
             }
         }
 

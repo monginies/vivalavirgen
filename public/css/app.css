@@ -475,3 +475,7 @@ select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;paddi
 .pt-banner-cta{margin-top:6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;border:1px solid #fffc;border-radius:999px;padding:11px 20px;transition:background .2s,color .2s}
 .pt-coll.pt-banner:hover .pt-banner-cta{background:#fff;color:var(--ink)}
 @media (max-width:560px){.pt-coll.pt-banner{min-height:440px;padding:28px 22px;justify-content:flex-end}.pt-coll.pt-banner::after{background:linear-gradient(180deg,#0c0e0c1a 0%,#0c0e0cd9 75%)}}
+
+/* Portada sin frase (Ajustes → «Web: frase de portada» vacía): solo la foto */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.pt-hero.no-title .pt-hero-link{display:inline-block;margin-top:30px}
